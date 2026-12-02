@@ -7,7 +7,7 @@ standard:
 - **Math:** NY-5.NF (fractions), NY-5.NBT (place value and decimals)
 - **Science:** 5-PS1 (matter and its interactions)
 
-The platform runs on Google Cloud: GKE Autopilot, Cloud SQL Postgres, Pub/Sub, BigQuery and Looker Studio,
+The platform runs on Google Cloud: GKE Autopilot, Cloud SQL Postgres, Pub/Sub, BigQuery and Data Studio (formerly Looker Studio),
 provisioned with Terraform and deployed through Cloud Build. It is a cloud engineering portfolio project and
 hands-on practice for the GCP Associate Cloud Engineer exam. All student data is synthetic.
 
@@ -29,6 +29,12 @@ hands-on practice for the GCP Associate Cloud Engineer exam. All student data is
 - [x] **Phase 5C:** Terraform foundation, part 2: custom-mode VPC, a us-east4 subnet with Pod and Service secondary ranges (VPC-native, sized for Autopilot) and Private Google Access, private services access (reserved range + peering to Google's service producer network) for Cloud SQL private IP, no allow rules of our own; protected against wrong-order destroys ([notes](docs/phase-5c-network.md))
 - [x] **Phase 5D:** Terraform `data` layer: Cloud SQL `exit-ticket-db`, its database and IAM user imported with zero diffs after an on-demand backup; three delete locks; start/stop through an `activation_policy` variable that defaults to stopped; a private IP on the custom VPC via private services access alongside the proxy-only public IP; Mac path re-verified as the app ([notes](docs/phase-5d-cloud-sql.md))
 - [x] **Phase 5E:** Terraform `cluster` layer: GKE Autopilot on the custom VPC with private nodes, no external control plane endpoint (kubectl through the IAM-authorized DNS endpoint), node SA, Workload Identity and the Secret Manager add-on; the Auth Proxy sidecars reach Cloud SQL over its private IP; pod-replacement and database-outage drills (stop/start through Terraform, zero restarts); created and destroyed in one session ([notes](docs/phase-5e-cluster.md))
+- [x] **Phase 6:** analytics pipeline: every graded answer published after commit to Pub/Sub (Avro schema), written to BigQuery by a BigQuery subscription with a dead-letter topic, deduplicated by a deterministic `event_id`, reconciled against Cloud SQL (508 = 508), reporting views in Terraform and a private Data Studio report of mastery by standard; nothing billed by the hour ([runbook](docs/phase-6-pipeline.md))
+- [x] **Phase 6A:** design: event contract, Avro schema validated against Pub/Sub, failure paths, privacy review, cost ([notes](docs/phase-6a-design.md))
+- [x] **Phase 6B:** Terraform `analytics` layer: topic + schema, BigQuery subscription with DLQ, partitioned and clustered table with three delete locks, deduplicating view, least-privilege service agent grants ([notes](docs/phase-6b-analytics.md))
+- [x] **Phase 6C:** publisher in the API: one client per process, publish after commit, failures logged not raised, no names in any event (pydantic `extra="forbid"` + contract test) ([notes](docs/phase-6c-publisher.md))
+- [x] **Phase 6D:** the publisher on GKE via Workload Identity, end to end; four drills (missing topic, broken subscription, dead letter, duplicate); the random `event_id` flaw found and fixed ([notes](docs/phase-6d-gke-pipeline.md))
+- [x] **Phase 6E:** test data cleaned out, unknown-key behaviour settled, synthetic history written to Cloud SQL and republished idempotently (a real 12-day gap repaired), the fix verified on GKE, reporting views with seed-generated labels and no names, Data Studio report and a scanned portfolio PDF ([notes](docs/phase-6e-dashboard.md))
 
 ## Roadmap
 
@@ -42,6 +48,6 @@ The original plan, and how the build actually went. Phases 3 and 4 built the GKE
 | 3 | Containers, Artifact Registry, GKE Autopilot, Kubernetes manifests, Ingress | Deploying and implementing | Done |
 | 4 | Cloud SQL, Secret Manager, Workload Identity, least-privilege node SA (by hand) | Deploying and implementing | Done |
 | 5 | Terraform: GCS state bucket, VPC, GKE Autopilot, Cloud SQL (private IP), service accounts, IAM | Planning and configuring | Done ([runbook](docs/phase-5-terraform.md)) |
-| 6 | Pub/Sub → BigQuery pipeline, Looker Studio dashboard (optional: live teacher dashboard via Server-Sent Events) | Deploying data solutions | |
+| 6 | Pub/Sub → BigQuery pipeline, Looker Studio (now Data Studio) dashboard (optional: live teacher dashboard via Server-Sent Events) | Deploying data solutions | Done ([runbook](docs/phase-6-pipeline.md)); the SSE option was not built |
 | 7 | Cloud Build trigger: push to GitHub → auto-deploy | Ensuring successful operation | |
 | 8 | Monitoring, alerts, logging, least-privilege IAM review, final teardown | Access, security, operations | |

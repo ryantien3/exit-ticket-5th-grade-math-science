@@ -417,6 +417,9 @@ The verify block (runbook §6, plus the analytics checks):
 
 These were planned for the end of 6D and moved to the start of 6E, so a fresh session does them first.
 
+> **Done in 6E:** all five, with results in [6E §2–5](phase-6e-dashboard.md). The unknown-key row landed without
+> the key, and was deleted at the end of 6E. The final delete was 498 rows (6E §2).
+
 | # | Step | Needs | Time |
 |---|---|---|---|
 | 1 | **Unknown-key test:** publish one marked message with an extra key (e.g. a fake `login_code`); the row must land, with no trace of the key anywhere in it (6A §7) | BigQuery, Pub/Sub only | ~2 min |

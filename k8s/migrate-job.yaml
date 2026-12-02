@@ -76,7 +76,7 @@ spec:
               drop: ["ALL"]
       containers:
         - name: migrate
-          image: us-east4-docker.pkg.dev/PROJECT_ID/exit-ticket/api@sha256:451e6ff57875217c93498d65e58694643fc816f5551443e58601d65a5ee834f4
+          image: us-east4-docker.pkg.dev/PROJECT_ID/exit-ticket/api@sha256:c75e97d2d8f4b3b156594937df14d372f1b427e3c0c92a1d57a30a4da3f470a8
           command: ["alembic", "upgrade", "head"]
           # alembic/env.py loads the app settings, so the Job needs the same settings as the api:
           # these from the ConfigMap, the secrets from the mounted files.
