@@ -631,17 +631,19 @@ What each command should do:
 
 The design rests on the docs, and a few details are confirmed only by running them. Each has an owner step:
 
-| Claim | Status from the docs | Check | When |
+All closed by the end of 6E:
+
+| Claim | Status from the docs | Check | Result |
 |---|---|---|---|
-| REQUIRED BigQuery columns accept required Avro fields | Implied ("required fields … don't need to be required"), not stated directly | Subscription creation succeeds; Pub/Sub checks compatibility at create | 6B apply |
-| A day-partitioned, clustered table works with a BigQuery subscription | Not stated (only ingestion-time partitioning is mentioned) | Same | 6B apply |
-| `attributes` as `JSON` | Allowed ("STRING or JSON") | First row lands; `JSON_VALUE` reads the revision ID | 6D |
-| The Pub/Sub service agent exists before the grants | Not stated | `google_project_service_identity` in 6B, or check the project IAM policy | 6B plan |
-| ~~Unknown keys (e.g. `login_code`) are rejected at publish~~ | **Tested: false**, they're accepted (§6 test 4) | Replaced by the contract test in §3.10 | 6C |
-| Unknown keys are dropped, not written, by the BigQuery subscription | Implied by the drop-unknown-fields text | Publish one test message with an extra key; it must not appear anywhere in the table | 6D |
-| Path 2: a per-message rejection reaches the DLQ after 5 attempts | Stated | Drill: see §9 | 6D |
-| Path 3: deleting the service agent's table grant puts the subscription in error, messages stay in backlog, restoring it drains them | Stated | Drill: remove the grant with Terraform, publish, check state and backlog, restore | 6D |
-| Looker Studio works on the view with only the enabled APIs | Not applicable | Report loads | 6E |
+| REQUIRED BigQuery columns accept required Avro fields | Implied ("required fields … don't need to be required"), not stated directly | Subscription creation succeeds; Pub/Sub checks compatibility at create | **Yes** ([6B §6](phase-6b-analytics.md#6-what-6as-open-questions-turned-out-to-be)) |
+| A day-partitioned, clustered table works with a BigQuery subscription | Not stated (only ingestion-time partitioning is mentioned) | Same | **Yes** (6B §6) |
+| `attributes` as `JSON` | Allowed ("STRING or JSON") | First row lands; `JSON_VALUE` reads the revision ID | **Yes** (6B §6); the reporting views filter on it (6E) |
+| The Pub/Sub service agent exists before the grants | Not stated | `google_project_service_identity` in 6B, or check the project IAM policy | **Yes** (6B §6) |
+| ~~Unknown keys (e.g. `login_code`) are rejected at publish~~ | **Tested: false**, they're accepted (§6 test 4) | Replaced by the contract test in §3.10 | Accepted (6A) |
+| Unknown keys are dropped, not written, by the BigQuery subscription | Implied by the drop-unknown-fields text | Publish one test message with an extra key; it must not appear anywhere in the table | **Dropped, and the row lands** ([6E §3](phase-6e-dashboard.md#3-the-unknown-key-test)). §3.10's reading was right, not §3.3's: the subscription decodes with the Avro schema first, so the key never reaches the table check. No DLQ, no trace in any column. `drop_unknown_fields` is about schema fields missing from the *table*. The raw message (with the key) still sits in Pub/Sub until acked, so §3.10's app-side guarantee stays essential |
+| Path 2: a per-message rejection reaches the DLQ after 5 attempts | Stated | Drill: see §9 | **Yes** ([6D §5.3](phase-6d-gke-pipeline.md#53-a-message-bigquery-rejects-dead-letter)), with BigQuery's reason in an attribute |
+| Path 3: deleting the service agent's table grant puts the subscription in error, messages stay in backlog, restoring it drains them | Stated | Drill: remove the grant with Terraform, publish, check state and backlog, restore | **Yes** ([6D §5.2](phase-6d-gke-pipeline.md#52-the-subscription-breaks-error-state-drift)), grant removed by hand instead; same `message_id` landed after the fix |
+| Looker Studio works on the view with only the enabled APIs | Not applicable | Report loads | **Yes** ([6E §7](phase-6e-dashboard.md#7-data-studio-formerly-looker-studio)). The product is called **Data Studio** again since April 2026 |
 
 ---
 

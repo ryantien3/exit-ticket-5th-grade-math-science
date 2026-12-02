@@ -300,12 +300,13 @@ echo "--- addresses"; gcloud compute addresses list
 echo "--- sql"; gcloud sql instances describe exit-ticket-db --format="value(state,settings.activationPolicy,settings.deletionProtectionEnabled)"
 echo "--- firewall rules"; gcloud compute firewall-rules list --format="table(name,network.basename(),sourceRanges.list())"
 echo "--- bq subscription"; gcloud pubsub subscriptions describe answer-events-to-bq --format="value(state)"
+echo "--- dlq (look only)"; gcloud pubsub subscriptions pull answer-events-dlq-inspect --limit=5
 echo "--- cluster state"; terraform -chdir=infra/terraform/cluster state list | wc -l
 echo "--- processes"; pgrep -fl "cloud-sql-proxy|kubectl" || echo "none"
 ```
 Healthy (2026-11-18): no clusters, forwarding rules, backend services, NEGs or disks; only `exit-ticket-psa` in
 addresses; `STOPPED NEVER True`; `ACTIVE` for the BigQuery subscription (since 6B: anything else means messages are
-piling up in its backlog and expire after 7 days); only the four `default-allow-*` rules (none on `exit-ticket-vpc`);
+piling up in its backlog and expire after 7 days); an empty DLQ (since 6E); only the four `default-allow-*` rules (none on `exit-ticket-vpc`);
 cluster state `0`; no processes.
 
 ### Any time
@@ -412,7 +413,7 @@ lifted deliberately.
 | 1 | Kubernetes | — | `kubectl delete -f k8s/ingress.yaml`, `kubectl delete namespace exit-ticket` | The in-cluster controllers delete the load balancer and NEGs |
 | 2 | `cluster` | — (`deletion_protection = false` already) | `terraform destroy` | Nothing depends on it |
 | 3 | `data` | Optionally a final export to Cloud Storage. `deletion_policy = "DELETE"` on all three, `deletion_protection = false`, `settings.deletion_protection_enabled = false`; apply | `terraform destroy` (the instance's backups go with it unless `retain_backups_on_delete`) | Cloud SQL must be gone before the peering can be removed |
-| 4 | `analytics` | Optionally a final `bq extract` of `answer_events` to Cloud Storage. Table: `deletion_protection = false`, remove `prevent_destroy`. Dataset: `deletion_policy = "DELETE"`, remove `prevent_destroy`; `delete_contents_on_destroy` may stay `false` because Terraform deletes the table and view first; apply | `terraform destroy` | Its IAM grants name foundation's `exit-ticket-api`, and it reads foundation's state; destroying foundation first would leave grants for a deleted account and a remote-state read that fails |
+| 4 | `analytics` | Optionally a final `bq extract` of `answer_events` to Cloud Storage. Table: `deletion_protection = false`, remove `prevent_destroy`. Dataset: `deletion_policy = "DELETE"`, remove `prevent_destroy`; `delete_contents_on_destroy` may stay `false` because Terraform deletes the table and views first. The 8 views (clean, 4 label, 3 reporting; 6E) have no locks. Delete the Data Studio report by hand; apply | `terraform destroy` | Its IAM grants name foundation's `exit-ticket-api`, and it reads foundation's state; destroying foundation first would leave grants for a deleted account and a remote-state read that fails |
 | 5 | `foundation` | `deletion_policy = "REMOVE_PEERING"` on the PSA connection, `"DELETE"` on the network, SAs and repository, `deletion_protection = false` on the secrets; apply | `terraform destroy` (APIs stay on: `disable_on_destroy = false`) | Google can take days to release the producer subnet; `REMOVE_PEERING` deletes the peering directly once Cloud SQL is gone |
 | 6 | `bootstrap` | Migrate its state back to local (remove `backend.tf`, `init -migrate-state`); `deletion_policy = "DELETE"`, `force_destroy = true`, remove `prevent_destroy`; apply | `terraform destroy` | It holds every other layer's state, so it goes last |
 
