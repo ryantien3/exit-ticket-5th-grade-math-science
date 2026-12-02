@@ -11,7 +11,7 @@ output "table_id" {
 }
 
 output "view_id" {
-  description = "The deduplicated view (PROJECT.DATASET.VIEW) that Looker Studio reads."
+  description = "The deduplicated view (PROJECT.DATASET.VIEW). The reporting views read it."
   value       = "${google_bigquery_table.answer_events_clean.project}.${google_bigquery_table.answer_events_clean.dataset_id}.${google_bigquery_table.answer_events_clean.table_id}"
 }
 
@@ -23,4 +23,13 @@ output "subscription_name" {
 output "dlq_subscription_name" {
   description = "Pull this to inspect dead-lettered messages."
   value       = google_pubsub_subscription.answer_events_dlq_inspect.name
+}
+
+output "reporting_views" {
+  description = "The reporting views (PROJECT.DATASET.VIEW). Looker Studio reads reporting_answers."
+  value = { for v in [
+    google_bigquery_table.reporting_answers,
+    google_bigquery_table.mastery_by_standard_day,
+    google_bigquery_table.wrong_choices_by_question,
+  ] : v.table_id => "${v.project}.${v.dataset_id}.${v.table_id}" }
 }
