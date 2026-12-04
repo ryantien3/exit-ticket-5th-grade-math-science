@@ -9,3 +9,8 @@ output "sa_emails" {
     drift  = google_service_account.drift.email
   }
 }
+
+output "pr_check_trigger" {
+  description = "pr-check trigger name, for gcloud builds triggers describe/list."
+  value       = google_cloudbuild_trigger.pr_check.name
+}
