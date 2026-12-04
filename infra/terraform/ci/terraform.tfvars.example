@@ -1,0 +1,11 @@
+# Copy to terraform.tfvars (gitignored) and fill in:
+#   cp terraform.tfvars.example terraform.tfvars
+project_id = "PROJECT_ID"
+
+# You, the human admin: may impersonate ci-drift to test its read-only roles.
+admin_member = "user:YOUR_EMAIL"
+
+# From `gcloud builds connections describe exit-ticket-github --region=us-east4`
+# (githubConfig.appInstallationId) and the repository's HTTPS clone URL.
+github_app_installation_id = 0
+github_repo_uri            = "https://github.com/OWNER/REPO.git"
