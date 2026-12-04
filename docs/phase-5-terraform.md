@@ -57,14 +57,17 @@ story of each session.
  │                                                 Artifact Registry, VPC, subnet, PSA
  ├── data/default.tfstate        ◄── data/         Cloud SQL instance, database, IAM user    months, stopped
  ├── cluster/default.tfstate     ◄── cluster/      GKE Autopilot                              each session
- └── analytics/default.tfstate   ◄── analytics/    Pub/Sub schema, topics, subscriptions,     months, ~$0
-                                                   BigQuery dataset/table/view, IAM          (added in 6B)
+ ├── analytics/default.tfstate   ◄── analytics/    Pub/Sub schema, topics, subscriptions,     months, ~$0
+ │                                                 BigQuery dataset/table/view, IAM          (added in 6B)
+ └── ci/default.tfstate          ◄── ci/           CI service accounts + grants, GitHub       months, ~$0
+                                                   connection, Cloud Build triggers          (added in 7B)
 
  Outputs flow one way, read with terraform_remote_state (read-only):
    foundation ──► data      network_id, psa_range_name, api_sa_email
    foundation ──► cluster   network_id, subnet_id, pods/services range names, nodes_sa_email
    data       ──► cluster   connection_name, private_ip (passed through for the manifests)
    foundation ──► analytics api_sa_email
+   foundation ──► ci        project_number (the Cloud Build service agent's email)
 ```
 
 | Layer | Owns | Protected by | Not in Terraform, on purpose |
@@ -74,6 +77,7 @@ story of each session.
 | [`data`](../infra/terraform/data/) | `exit-ticket-db` (public IP proxy-only + private IP `10.40.0.3`), database `exitticket`, IAM user `exit-ticket-api@PROJECT_ID.iam`; `activation_policy` variable (default `NEVER`) | `deletion_protection`, `deletion_policy = "PREVENT"` (all three), `settings.deletion_protection_enabled` | The `postgres` user and password; the in-database `GRANT`s |
 | [`cluster`](../infra/terraform/cluster/) | `exit-ticket` Autopilot: private nodes, external IP endpoint off, DNS endpoint, node SA, Workload Identity, Secret Manager add-on | Nothing, on purpose (`deletion_protection = false`): it holds no data | The Kubernetes manifests (`kubectl`, Cloud Build in Phase 7) |
 | [`analytics`](../infra/terraform/analytics/) ([6B](phase-6b-analytics.md)) | Avro schema `answer-event`; topics `answer-events` (schema, JSON) and `answer-events-dlq`; subscriptions `answer-events-to-bq` (BigQuery, DLQ after 5) and `answer-events-dlq-inspect`; dataset `exit_ticket_analytics` (us-east4), table `answer_events`, view `answer_events_clean`; 4 resource-level IAM grants. Plus `drill.tf`: a dead-letter drill that exists only with `-var="dlq_drill=true"` ([6D §5.3](phase-6d-gke-pipeline.md#53-a-message-bigquery-rejects-dead-letter)) | Dataset: `delete_contents_on_destroy = false`, `deletion_policy = "PREVENT"`, `prevent_destroy`. Table: `deletion_protection`, `prevent_destroy` | The data itself (rows written by Pub/Sub) |
+| [`ci`](../infra/terraform/ci/) ([7B](phase-7b-ci.md)) | `ci-pr-check`, `ci-build`, `ci-deploy`, `ci-drift` and 21 grants (repository, state bucket, dataset, SA and project level); custom role `cloudBuildConnectionSetup` (granted only while `connection_setup = true`); GitHub connection `exit-ticket-github` (imported), its regional token secret container and the service agent's accessor grant (imported); the repository link; Cloud Build triggers | `PREVENT` on the SAs; `deletion_protection` on the token secret | The GitHub authorization and app installation (browser); the **token value** (stored by Cloud Build, never in state); installation ID and repository URL only in the gitignored tfvars |
 
 Every layer: `versions.tf` identical (Terraform `~> 1.17.0`, `google ~> 8.11`, locked at 8.11.0 for `darwin_arm64`
 and `linux_amd64`), a `backend.tf` with only its `prefix` (the bucket is passed at `init`), `terraform.tfvars.example`
