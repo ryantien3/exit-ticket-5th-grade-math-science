@@ -29,4 +29,8 @@ locals {
   repository_id = "exit-ticket"               # foundation: Artifact Registry repository
   state_bucket  = "${var.project_id}-tfstate" # bootstrap: Terraform state bucket
   dataset_id    = "exit_ticket_analytics"     # analytics: BigQuery dataset
+
+  # Google-managed account that runs Cloud Build for this project. Built from the project
+  # number (a foundation output), never hard-coded.
+  cloudbuild_service_agent = "serviceAccount:service-${local.foundation.project_number}@gcp-sa-cloudbuild.iam.gserviceaccount.com"
 }
