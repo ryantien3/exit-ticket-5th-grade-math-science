@@ -2,12 +2,13 @@
 
 Before writing any `cloudbuild.yaml`, we checked the repo, the local tools, every Terraform layer for drift, the
 bill, what Cloud Build already has in this project, the APIs, the GitHub repository, the app's tests and images, and
-the Terraform lock files. Everything was read-only. This doc records what was found (2026-12-03) and lays out the
-decisions to make before 7A. **The decisions are not made here.**
+the Terraform lock files. Everything was read-only. This doc records what was found (2026-12-03), the options for
+each decision before 7A, and (§5) **what was decided and why**.
 
 | Part | What | PR |
 |---|---|---|
-| **Pre-check** | Git, tools, drift, billing, Cloud Build today, APIs, GitHub, tests, lock files; decisions (a)–(h) | (this PR) |
+| **Pre-check** | Git, tools, drift, billing, Cloud Build today, APIs, GitHub, tests, lock files; options (a)–(h) | #34 |
+| **Decisions** | (a)–(h) decided, with the reasoning to remember for the exam | (this PR) |
 
 > **Every command in this doc is 📖 REFERENCE.** They were run during the pre-check (read-only) or are shown for a
 > later session. No code block contains `#` comments (zsh treats `#` as an argument). Any block that calls gcloud
@@ -26,7 +27,7 @@ decisions to make before 7A. **The decisions are not made here.**
 2. [Things to fix or watch](#2-things-to-fix-or-watch)
 3. [What Phase 7 will add](#3-what-phase-7-will-add)
 4. [Decisions before building](#4-decisions-before-building)
-5. [Verdict](#5-verdict)
+5. [Decisions](#5-decisions)
 6. [ACE exam notes](#ace-exam-notes)
 7. [Sources](#sources)
 
@@ -102,9 +103,9 @@ Nothing below exists yet. The resource types are from the Google provider docs; 
 **Kept out of Terraform, as before:** the GitHub OAuth token's *value* (it would land in state; the connection only
 references the secret version), and in-cluster objects (still `kubectl`, now run by Cloud Build).
 
-**Where the CI resources live** is a small decision for 7A: in `foundation` (they're long-lived and ~$0), or a new
-`ci` layer that reads foundation's outputs. A separate layer keeps CI's blast radius away from the network and
-service accounts, the same reasoning that gave `analytics` its own layer.
+**Where the CI resources live:** in `foundation` (they're long-lived and ~$0), or a new `ci` layer that reads
+foundation's outputs. A separate layer keeps CI's blast radius away from the network and service accounts, the same
+reasoning that gave `analytics` its own layer. **Decided: a `ci` layer** ([§5](#5-decisions)).
 
 ---
 
@@ -301,22 +302,105 @@ ACE: Planning and configuring (pricing calculator, free tiers, cost of always-on
 
 ---
 
-## 5. Verdict
+## 5. Decisions
 
-**Ready to start Phase 7 once (a)–(h) are confirmed.** Nothing is broken; every ⚠️ has an action or a decision.
+**Decided 2026-12-03** (delegated to Claude, chosen for this application: one developer, a public repo, a cluster
+that exists only during sessions, a strict cost limit). Nothing was broken in the pre-check, so Phase 7 can start.
 
-The recommendations, for confirming:
+The thread running through all eight: **CI is a new way into the project, so it gets the least power that still does
+the job, and it must fit the session model** (nothing hourly left running, the Mac stays in charge of creating and
+destroying infrastructure).
 
-| | Recommendation |
+| | Decision |
 |---|---|
-| (a) | 2nd gen connection in `us-east4`, GitHub App on this repo only, in Terraform |
-| (b) | Four SAs (PR check, build+push, deploy, drift), resource-level grants where possible, comment control on PRs |
-| (c) | Default pool + DNS endpoint, proven with a one-step test build in 7A |
-| (d) | Build on every push to `main`; deploy auto-skips when cluster or Cloud SQL is down; manual deploy trigger at session start |
-| (e) | Render digests at deploy time with kustomize from the `$SHORT_SHA` tag |
-| (f) | Plan only; drift check that expects `cluster = 2` |
-| (g) | `CLOUD_LOGGING_ONLY` everywhere |
-| (h) | $0 expected; recheck the two pricing pages |
+| (a) | **2nd gen** connection in `us-east4`; Cloud Build GitHub App on this repo only; connection, repository link and triggers in Terraform |
+| (b) | **Four service accounts**, one per job (PR check, build+push, deploy, drift), resource-level grants where possible; comment control on the PR trigger |
+| (c) | **Default pool + DNS endpoint**; a one-step `kubectl get namespaces` test build proves it the first time the cluster is up |
+| (d) | **Both:** build+push on every push to `main`; deploy runs automatically after it only if the cluster **and** Cloud SQL are up (otherwise a clear "skipped" and exit 0); a **manual deploy trigger** for session start |
+| (e) | **Render at deploy time**: kustomize sets each image to the digest of the `$SHORT_SHA` tag looked up in Artifact Registry. Images are built on every push to `main`; `keep_count` raised from 5 to 10 |
+| (f) | **Plan only.** fmt/validate on PRs without credentials; a **state-aware drift check** daily via Cloud Scheduler → Pub/Sub → trigger, also runnable by hand |
+| (g) | **`CLOUD_LOGGING_ONLY`** in every build config |
+| (h) | **Accepted at ~$0**: all inside free tiers; nothing hourly added; the $25 budget alerts stay the backstop |
+| Also | A new **`ci` Terraform layer**; a GitHub **ruleset** on `main` after the first green PR build; the legacy SA's grant **left alone** |
+
+### Why, decision by decision
+
+**(a) 2nd gen.** 1st gen is legacy, so building on it would be learning the past. Developer Connect can't do
+**manual triggers** (needed for (d)), Pub/Sub triggers (needed for (f)) or Terraform. That leaves 2nd gen, and `us-east4`
+because everything else lives there and a connection's region can never change.
+*Exam takeaway:* triggers are how Cloud Build reacts to source events; 2nd gen = a regional **connection** holding a
+token in **Secret Manager**, plus linked **repositories**.
+
+**(b) Four SAs.** The repo is public, so the PR trigger runs code written by anyone. The only safe identity for that
+is one that can do *nothing*. Once PR checks need their own SA, splitting the trusted jobs costs a few lines of
+Terraform and buys a lot: if the build step is compromised it still can't deploy; if deploy is compromised it
+still can't read state; and the audit log names the job that acted. For drift, the predefined viewer roles, not
+`roles/viewer`, because this project removed a basic role in 5B and shouldn't add one back.
+*Exam takeaway:* one workload, one SA; predefined over basic roles; grant on the **resource** (the repository, the
+bucket) rather than the project when the role allows it; attaching an SA needs `actAs` (Service Account User).
+
+**(c) Default pool + DNS endpoint.** The DNS endpoint exists to let callers outside the VPC reach the control plane
+with IAM instead of network plumbing, and Cloud Build's default pool is exactly such a caller. A private pool would
+add per-minute cost outside the free tier, and reaching a private IP endpoint across non-transitive peering would
+add HA VPN billed every hour: the opposite of this project's cost rules. If the test build fails, the fallback is
+a private pool still using the DNS endpoint, not VPN.
+*Exam takeaway:* private pools are for reaching **private network resources**; peering isn't transitive; the GKE DNS
+endpoint moves control-plane access from "which network are you on" to "which identity are you".
+
+**(d) Both.** Images should exist before you need them, so building on every merge is right (and free). Deploying on
+every merge would be "green but nothing happened" most of the time, because the cluster is usually destroyed. So
+deploy runs automatically only when there is something to deploy to, and the manual trigger replaces the 10-line
+`kubectl` block at session start with one command. Checking Cloud SQL too matters because the `migrate` Job
+would otherwise hang until its timeout.
+*Exam takeaway:* separate **build** (produce an artifact) from **deploy** (put it somewhere); manual triggers exist
+for exactly this; a pipeline should fail loudly or skip loudly, never silently.
+
+**(e) Render at deploy time.** Option 2 would put a GitHub write token in CI: the single most dangerous secret a
+pipeline can hold, and in a public repo's CI. Option 1 keeps a human in the middle of every deploy. Option 3 keeps
+the property that matters (**deploy by digest**) while git keeps the property that matters there (the commit SHA,
+which maps to exactly one tag, which is immutable, so it maps to exactly one digest). Building on every push keeps
+"every deployed commit has an image" true without extra logic. Raising `keep_count` to 10 widens the rollback
+window; the 30-day rule still bounds storage.
+*Exam takeaway:* tags are mutable labels (unless the repository makes them immutable), digests are content
+addresses; deploy by digest; Artifact Registry cleanup policies (KEEP overrides DELETE).
+
+**(f) Plan only, state-aware drift.** Apply in CI would need an identity that can create IAM grants and service
+accounts, effectively Owner, living in a pipeline: the biggest possible prize for an attacker, to save a few
+commands you run anyway. Plan with credentials stays off PR triggers (an `external` data source runs programs
+during plan). The drift check reads the real state first: if the cluster exists it expects `cluster = 0`,
+otherwise `2`; if Cloud SQL is running it plans `data` with `activation_policy=ALWAYS`. So it only goes red for
+real drift. **Scheduler → Pub/Sub → trigger** instead of Scheduler calling the trigger's HTTP `:run` endpoint:
+Scheduler publishes as its own service agent, so no extra SA needs `cloudbuild.builds.editor` (rights to start
+builds). Pub/Sub is already part of this project.
+*Exam takeaway:* Cloud Scheduler is managed cron with Pub/Sub, HTTP and App Engine targets; `-detailed-exitcode`
+(0/1/2) for automation; never give CI more than read for infrastructure without a strong reason.
+
+**(g) `CLOUD_LOGGING_ONLY`.** A user-specified SA can't use Google's log bucket, so a choice is forced. Cloud Logging is
+free at this volume, searchable in Logs Explorer, needs one role (`logging.logWriter`), and feeds Phase 8's
+log-based alerts. A Cloud Storage logs bucket adds a bucket and IAM for nothing we need.
+*Exam takeaway:* `_Default` log bucket, 30-day retention, Logs Explorer; the error you'd see without a logging
+option on a user-specified SA.
+
+**(h) Accepted.** ~40 builds and a daily drift run a month stay well inside 2,500 free build-minutes; 1 Scheduler
+job is inside the 3 free; one more secret version is inside Secret Manager's free tier. The pricing pages could not
+be read automatically during the pre-check, which is why the existing **$25 budget alert** is the safety net, and
+the first month's Billing report is checked after 7B.
+*Exam takeaway:* free tiers are usually **per billing account**; budgets alert, they don't cap.
+
+**Also.** A **`ci` layer** (reads foundation's outputs) keeps CI's resources and grants out of foundation's blast
+radius, the same reason `analytics` got its own layer. The **ruleset** waits for the first green PR build because a
+required check must have reported once before GitHub can require it. The **legacy SA** keeps its grant because
+Google says not to remove it, and it can't be selected as a build identity here anyway.
+
+### Proposed parts
+
+| Part | What |
+|---|---|
+| **7A** | `ci` layer: the four SAs and grants, `cloudscheduler` API (added to foundation), the 2nd gen connection (browser OAuth step by you) and repository link; PR-check trigger with comment control; first green PR; ruleset on `main` |
+| **7B** | Build+push trigger on `main`: tests, both images by `$SHORT_SHA`, skip-if-exists push, `keep_count` 10 |
+| **7C** | Deploy: DNS-endpoint test build, kustomize overlay with digest lookup, the up/down skip check, manual trigger; one full session deployed by Cloud Build |
+| **7D** | State-aware drift check, Scheduler → Pub/Sub → trigger |
+| **7E** | Runbook (`phase-7-cicd.md`), updated session runbook, README |
 
 ---
 

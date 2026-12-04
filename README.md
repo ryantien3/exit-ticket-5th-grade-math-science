@@ -49,5 +49,5 @@ The original plan, and how the build actually went. Phases 3 and 4 built the GKE
 | 4 | Cloud SQL, Secret Manager, Workload Identity, least-privilege node SA (by hand) | Deploying and implementing | Done |
 | 5 | Terraform: GCS state bucket, VPC, GKE Autopilot, Cloud SQL (private IP), service accounts, IAM | Planning and configuring | Done ([runbook](docs/phase-5-terraform.md)) |
 | 6 | Pub/Sub → BigQuery pipeline, Looker Studio (now Data Studio) dashboard (optional: live teacher dashboard via Server-Sent Events) | Deploying data solutions | Done ([runbook](docs/phase-6-pipeline.md)); the SSE option was not built |
-| 7 | Cloud Build trigger: push to GitHub → auto-deploy | Ensuring successful operation | Pre-check done ([notes](docs/phase-7-precheck.md)) |
+| 7 | Cloud Build trigger: push to GitHub → auto-deploy | Ensuring successful operation | Pre-check and decisions done ([notes](docs/phase-7-precheck.md#5-decisions)) |
 | 8 | Monitoring, alerts, logging, least-privilege IAM review, final teardown | Access, security, operations | |
