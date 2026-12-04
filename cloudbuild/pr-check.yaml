@@ -34,15 +34,19 @@ steps:
     waitFor: ['postgres']
 
   # Both images must still build. Not pushed: images from an unmerged PR never reach the
-  # registry (and ci-pr-check has no right to push anyway).
+  # registry (and ci-pr-check has no right to push anyway). DOCKER_BUILDKIT=1: plain
+  # "docker build" uses the legacy builder, which can't do the web Dockerfile's COPY --chmod;
+  # BuildKit is what docker buildx uses on the Mac.
   - id: build-api
     name: gcr.io/cloud-builders/docker@sha256:3aec31447a9396fe31802f3fcc2f12ce5898070fc501bb6a2b91932d6686b8b0
     args: ['build', '--tag=pr-check/api', 'app/api']
+    env: ['DOCKER_BUILDKIT=1']
     waitFor: ['-']
 
   - id: build-web
     name: gcr.io/cloud-builders/docker@sha256:3aec31447a9396fe31802f3fcc2f12ce5898070fc501bb6a2b91932d6686b8b0
     args: ['build', '--tag=pr-check/web', 'app/web']
+    env: ['DOCKER_BUILDKIT=1']
     waitFor: ['-']
 
   # Terraform fmt and validate in every layer, without credentials.
