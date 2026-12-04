@@ -8,6 +8,8 @@ locals {
     "bigquerystorage.googleapis.com",
     "cloudbuild.googleapis.com",
     "cloudresourcemanager.googleapis.com",
+    # Cloud Scheduler starts the daily Terraform drift check (Phase 7, via Pub/Sub).
+    "cloudscheduler.googleapis.com",
     "compute.googleapis.com",
     "container.googleapis.com",
     "iam.googleapis.com",

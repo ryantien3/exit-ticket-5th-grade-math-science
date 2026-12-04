@@ -1,0 +1,6 @@
+# Copy to terraform.tfvars (gitignored) and fill in:
+#   cp terraform.tfvars.example terraform.tfvars
+project_id = "PROJECT_ID"
+
+# You, the human admin: may impersonate ci-drift to test its read-only roles.
+admin_member = "user:YOUR_EMAIL"
