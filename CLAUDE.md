@@ -1,8 +1,7 @@
 # Project: Exit Ticket — NYC 5th-Grade Math & Science Learning Platform
 
 ## Purpose
-Portfolio project for a Google Strategic Cloud Customer Engineer / TAM / gtech consultant role and hands-on practice
-for the GCP Associate Cloud Engineer exam. Students answer short quizzes ("exit tickets");
+Portfolio project for any cloud engineer role and hands-on practice for the GCP Associate Cloud Engineer exam. Students answer short quizzes ("exit tickets");
 every question is tagged with a NY standard so teachers see mastery by standard.
 
 ## Standards in scope
