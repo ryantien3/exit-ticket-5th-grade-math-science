@@ -36,6 +36,7 @@ hands-on practice for the GCP Associate Cloud Engineer exam. All student data is
 - [x] **Phase 6D:** the publisher on GKE via Workload Identity, end to end; four drills (missing topic, broken subscription, dead letter, duplicate); the random `event_id` flaw found and fixed ([notes](docs/phase-6d-gke-pipeline.md))
 - [x] **Phase 6E:** test data cleaned out, unknown-key behaviour settled, synthetic history written to Cloud SQL and republished idempotently (a real 12-day gap repaired), the fix verified on GKE, reporting views with seed-generated labels and no names, Data Studio report and a scanned portfolio PDF ([notes](docs/phase-6e-dashboard.md))
 - [x] **Phase 7B:** CI foundation: a `ci` Terraform layer with four least-privilege Cloud Build identities (the PR one can only write logs), the 2nd gen GitHub connection adopted into Terraform (token in a regional secret, setup through a temporary custom role), `pr-check` on every PR (tests against a throwaway Postgres, image builds without push, Terraform fmt/validate without credentials, comment control for forks), and a ruleset making it required on `main` ([notes](docs/phase-7b-ci.md), [design](docs/phase-7a-design.md))
+- [x] **Phase 7C:** build and deploy: every merge builds both images as `:SHORT_SHA` with SLSA provenance and deploys that commit by digest through a kustomize overlay, if the cluster and Cloud SQL are up (else a green `SKIPPED`); `deploy-manual` replaces the session-start `kubectl` block; Cloud Build's default pool proven to reach the private cluster's DNS endpoint; two real-cloud problems (provenance API, a lookup that needed a new permission) fixed without widening any grant ([notes](docs/phase-7c-deploy.md))
 
 ## Roadmap
 
@@ -50,5 +51,5 @@ The original plan, and how the build actually went. Phases 3 and 4 built the GKE
 | 4 | Cloud SQL, Secret Manager, Workload Identity, least-privilege node SA (by hand) | Deploying and implementing | Done |
 | 5 | Terraform: GCS state bucket, VPC, GKE Autopilot, Cloud SQL (private IP), service accounts, IAM | Planning and configuring | Done ([runbook](docs/phase-5-terraform.md)) |
 | 6 | Pub/Sub → BigQuery pipeline, Looker Studio (now Data Studio) dashboard (optional: live teacher dashboard via Server-Sent Events) | Deploying data solutions | Done ([runbook](docs/phase-6-pipeline.md)); the SSE option was not built |
-| 7 | Cloud Build trigger: push to GitHub → auto-deploy | Ensuring successful operation | In progress: pre-check, design, 7B done ([7B](docs/phase-7b-ci.md)) |
+| 7 | Cloud Build trigger: push to GitHub → auto-deploy | Ensuring successful operation | In progress: pre-check, design, 7B, 7C done ([7B](docs/phase-7b-ci.md), [7C](docs/phase-7c-deploy.md)); 7D (drift check) next |
 | 8 | Monitoring, alerts, logging, least-privilege IAM review, final teardown | Access, security, operations | |
