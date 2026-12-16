@@ -200,12 +200,11 @@ gcloud container clusters get-credentials exit-ticket --region=us-east4 --dns-en
 
 ### 3.8 Images and manifests (💰 pods) — [4C §2](phase-4c-gke-cloud-sql.md#2-images), [5E §6](phase-5e-cluster.md#6-deploying-with---private-ip)
 
-A fresh repository is empty: push images first (clean tree required) and put the printed digests into
-`k8s/api.yaml`, `k8s/migrate-job.yaml` and `k8s/web.yaml`:
-```bash
-scripts/push-images.sh
-```
-Then deploy as in [§4](#4-starting-a-session), and seed once as the app ([4A §8](phase-4a-cloud-sql.md#8-migrations-and-seed-as-the-app)).
+Since [7C](phase-7c-deploy.md), images come from `build-push` on every merge to `main`. A fresh repository is empty
+until the first merge; to fill it without one, rerun the trigger on `main`
+(`gcloud builds triggers run build-push --region=us-east4 --branch=main`). Then deploy as in
+[§4](#4-starting-a-session), and seed once as the app ([4A §8](phase-4a-cloud-sql.md#8-migrations-and-seed-as-the-app)).
+`scripts/push-images.sh` stays for when Cloud Build is down (clean tree required; same tags).
 
 ### 3.9 analytics (~$0) — [6B](phase-6b-analytics.md)
 
@@ -239,21 +238,20 @@ gcloud container clusters get-credentials exit-ticket --region=us-east4 --dns-en
 ```
 The plan must be `1 to add`.
 
-**Tab 2, once Tab 1 says `Apply complete`** (the migrate Job needs the database):
+**Tab 2, once Tab 1 says `Apply complete`** (the migrate Job needs the database). Since [7C](phase-7c-deploy.md),
+Cloud Build deploys `main` as `ci-deploy`: setup objects, migrate Job, api and web, smoke test:
 ```bash
 cd ~/projects/exit-ticket-5th-grade-math-science
-kubectl apply -f k8s/namespace.yaml
-sed "s/PROJECT_ID/$(gcloud config get project)/g" k8s/configmap.yaml | kubectl apply -f -
-sed "s/PROJECT_ID/$(gcloud config get project)/g" k8s/serviceaccount.yaml | kubectl apply -f -
-sed "s/PROJECT_ID/$(gcloud config get project)/g" k8s/secretproviderclass.yaml | kubectl apply -f -
-sed "s/PROJECT_ID/$(gcloud config get project)/g" k8s/migrate-job.yaml | kubectl apply -f -
-kubectl -n exit-ticket wait --for=condition=complete job/migrate --timeout=300s
-sed "s/PROJECT_ID/$(gcloud config get project)/g" k8s/api.yaml | kubectl apply -f -
-sed "s/PROJECT_ID/$(gcloud config get project)/g" k8s/web.yaml | kubectl apply -f -
-kubectl -n exit-ticket rollout status deployment/api --timeout=300s
-kubectl -n exit-ticket rollout status deployment/web --timeout=300s
+K=$(gcloud builds triggers run deploy-manual --region=us-east4 --branch=main --format="value(metadata.build.id)")
+while gcloud builds describe $K --region=us-east4 --format="value(status)" | grep -qE "QUEUED|WORKING"; do sleep 15; done
+gcloud builds describe $K --region=us-east4 --format="value(status,substitutions.SHORT_SHA)"
+gcloud beta builds log $K --region=us-east4 | tail -5
 ```
-Autopilot starts with zero nodes: the Job's first node takes 1–3 minutes.
+Healthy: `SUCCESS <sha>` and a last line `DEPLOYED: <sha> api@sha256:… web@sha256:…` (~4–5 minutes; Autopilot starts
+with zero nodes, and the Job's first node takes 1–3 minutes). `SKIPPED: Cloud SQL stopped` means Tab 1 wasn't done
+yet: run the block again. While the session runs, **every merge to `main` deploys itself** (`deploy-on-push`); don't
+merge while a `deploy-manual` is running (both recreate the migrate Job). The old file-by-file `kubectl` steps are in
+[k8s/README.md](../k8s/README.md), for when Cloud Build is down.
 
 **Tab 1, to use the app** (left running):
 ```bash
@@ -333,6 +331,8 @@ cluster state `0`; no processes.
 | Control plane | `curl` the external IP and the DNS endpoint ([5E §5](phase-5e-cluster.md#5-verifying-the-cluster)) | `000` and `403` |
 | Nodes | `kubectl get nodes -o wide` | `EXTERNAL-IP <none>` |
 | Pods | `kubectl -n exit-ticket get pods` | `api 2/2`, `web 1/1`, `migrate 0/2 Completed`, `RESTARTS 0` |
+| Running digests | `kubectl -n exit-ticket get pods -l 'app in (api,web)' -o jsonpath='{range .items[*]}{.status.containerStatuses[*].imageID}{"\n"}{end}'` ([7C §6](phase-7c-deploy.md#what-actually-runs)) | The digests on the last `DEPLOYED:` line |
+| Last deploy | `gcloud builds list --region=us-east4 --filter="substitutions.TRIGGER_NAME~deploy" --limit=1 --format="value(substitutions.TRIGGER_NAME,status,substitutions.SHORT_SHA)"` | `SUCCESS` for the latest `main` commit |
 | Pod identity, secrets | [4C §8](phase-4c-gke-cloud-sql.md#8-workload-identity-checked-from-inside-the-pod) | `exit-ticket-api@…`; `secret env vars: 0` |
 | Private database path | The `/proc/net/tcp` check ([5E §7](phase-5e-cluster.md#proof-the-proxy-uses-the-private-ip)) | `-> remote 10.40.0.3:3307 state 01` |
 
