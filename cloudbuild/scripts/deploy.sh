@@ -23,7 +23,6 @@ REGION=us-east4
 CLUSTER=exit-ticket
 INSTANCE=exit-ticket-db
 NS=exit-ticket
-REGISTRY="${REGION}-docker.pkg.dev/${PROJECT_ID}/exit-ticket"
 IMAGE_WAIT_SECONDS=900
 POLL_SECONDS=20
 
@@ -54,25 +53,43 @@ fi
 # --- 2. Wait for this commit's images ---------------------------------------------------------
 # build-push fires on the same push and pushes both images at its very end, so on a merge
 # they usually appear a few minutes after this build starts.
+#
+# Tag -> digest through "gcloud artifacts tags list", which reads only Artifact Registry
+# (artifactregistry.reader on the repository). Not "docker images describe": once the Container
+# Analysis API is on (needed for provenance), describe also lists the image's metadata
+# occurrences and needs containeranalysis.occurrences.list, which ci-deploy has no use for.
+# A tag that doesn't exist yet gives empty output, so any error here is a real problem and
+# fails at once instead of waiting.
+digest_of() {
+    local tag_name="projects/${PROJECT_ID}/locations/${REGION}/repositories/exit-ticket/packages/$1/tags/${SHORT_SHA}"
+    gcloud artifacts tags list --package="$1" --repository=exit-ticket --location="$REGION" \
+        --filter="name=\"${tag_name}\"" --format="value(version.basename())"
+}
+
 step "2. Images for ${SHORT_SHA}"
 deadline=$((SECONDS + IMAGE_WAIT_SECONDS))
+declare -A digests
 for image in api web; do
-    ref="${REGISTRY}/${image}:${SHORT_SHA}"
-    until err="$(gcloud artifacts docker images describe "$ref" --format="value(image_summary.digest)" 2>&1 >/dev/null)"; do
-        if echo "$err" | grep -qiE "PERMISSION_DENIED|denied"; then
-            echo "$err"
-            echo "FAILED: ci-deploy can't read ${image} in the registry"
+    while :; do
+        if ! digest="$(digest_of "$image" 2>/tmp/tags-error)"; then
+            cat /tmp/tags-error
+            echo "FAILED: ci-deploy can't list ${image} tags in the registry"
             exit 1
         fi
+        [ -n "$digest" ] && break
         if [ "$SECONDS" -ge "$deadline" ]; then
-            echo "$err"
             echo "FAILED: no images for ${SHORT_SHA}, check build-push"
             exit 1
         fi
         echo "${image}:${SHORT_SHA} not there yet; checking again in ${POLL_SECONDS}s"
         sleep "$POLL_SECONDS"
     done
-    echo "${image}:${SHORT_SHA} found"
+    case "$digest" in
+        sha256:*) ;;
+        *) echo "FAILED: unexpected digest for ${image}:${SHORT_SHA}: ${digest}"; exit 1 ;;
+    esac
+    digests[$image]="$digest"
+    echo "${image}:${SHORT_SHA} found: ${digest}"
 done
 
 # --- 3. Credentials, through the cluster's DNS endpoint ---------------------------------------
@@ -82,13 +99,12 @@ step "3. Credentials"
 gcloud container clusters get-credentials "$CLUSTER" --region="$REGION" --dns-endpoint
 
 # --- 4. Render the manifests with this commit's digests ---------------------------------------
-# Tag -> digest now, so the cluster runs exactly the image that was looked up, even though the
-# tag is immutable anyway. The overlay lives in /workspace, next to k8s/, and is never committed.
+# The digests looked up in step 2 go into the manifests, so the cluster runs exactly those
+# images (the tags are immutable anyway). The overlay lives in /workspace, next to k8s/, and is
+# never committed.
 step "4. Render"
-api_digest="$(gcloud artifacts docker images describe "${REGISTRY}/api:${SHORT_SHA}" --format="value(image_summary.digest)")"
-web_digest="$(gcloud artifacts docker images describe "${REGISTRY}/web:${SHORT_SHA}" --format="value(image_summary.digest)")"
-echo "api ${api_digest}"
-echo "web ${web_digest}"
+api_digest="${digests[api]}"
+web_digest="${digests[web]}"
 
 overlay=/workspace/deploy-overlay
 rendered=/workspace/rendered.yaml
