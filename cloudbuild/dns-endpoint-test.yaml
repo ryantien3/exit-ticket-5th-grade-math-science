@@ -1,0 +1,24 @@
+# One-step test (Phase 7 pre-check, decision c): can a build on Cloud Build's DEFAULT pool,
+# running as ci-deploy, reach the private cluster through its DNS-based endpoint?
+# Not a trigger: submitted by hand while the cluster is up, with no source:
+#   gcloud builds submit --no-source --config=cloudbuild/dns-endpoint-test.yaml --region=us-east4 \
+#     --service-account=projects/PROJECT_ID/serviceAccounts/ci-deploy@PROJECT_ID.iam.gserviceaccount.com
+# Kept in the repo as the first thing to run if a deploy ever fails at "3. Credentials".
+
+steps:
+  - id: dns-endpoint
+    name: gcr.io/google.com/cloudsdktool/google-cloud-cli:594.0.0@sha256:f0e26238be0d5ab97ee54794ce588ebb130c7df315f8d4a4b174424065fb79be
+    entrypoint: bash
+    args:
+      - -c
+      - |
+        set -euo pipefail
+        gcloud container clusters get-credentials exit-ticket --region=us-east4 --dns-endpoint
+        kubectl config view --minify --output="jsonpath={.clusters[0].cluster.server}" | sed 's/^https:\/\/[^.]*/https:\/\/HIDDEN/'
+        echo
+        kubectl get namespaces
+
+timeout: 300s
+
+options:
+  logging: CLOUD_LOGGING_ONLY

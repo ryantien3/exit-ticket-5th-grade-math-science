@@ -1,8 +1,8 @@
 [
   {
-    "name": "keep-5-most-recent",
+    "name": "keep-10-most-recent",
     "action": {"type": "Keep"},
-    "mostRecentVersions": {"keepCount": 5}
+    "mostRecentVersions": {"keepCount": 10}
   },
   {
     "name": "delete-untagged-after-7d",

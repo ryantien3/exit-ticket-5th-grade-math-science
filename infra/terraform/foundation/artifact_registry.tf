@@ -17,15 +17,16 @@ resource "google_artifact_registry_repository" "exit_ticket" {
     immutable_tags = true
   }
 
-  # infra/artifact-registry/cleanup-policy.json in HCL. KEEP beats DELETE, so the 5 most
-  # recent versions of each image survive however old they are.
+  # infra/artifact-registry/cleanup-policy.json in HCL. KEEP beats DELETE, so the 10 most
+  # recent versions of each image survive however old they are. 10 since Phase 7C (was 5):
+  # every merge to main now pushes images, and these are the rollback window.
   cleanup_policy_dry_run = false
 
   cleanup_policies {
-    id     = "keep-5-most-recent"
+    id     = "keep-10-most-recent"
     action = "KEEP"
     most_recent_versions {
-      keep_count = 5
+      keep_count = 10
     }
   }
 

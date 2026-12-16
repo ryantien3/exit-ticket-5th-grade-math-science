@@ -1,0 +1,21 @@
+# The app's manifests as one kustomize base (Phase 7C). The deploy build
+# (cloudbuild/scripts/deploy.sh) puts a small overlay on top whose "images:" entries set the
+# api and web digests for the commit being deployed, renders it with "kubectl kustomize", and
+# fills in PROJECT_ID. kustomize matches images by name, so the digests written in api.yaml,
+# web.yaml and migrate-job.yaml are replaced; the Cloud SQL proxy image is a different name
+# and keeps its digest from git.
+#
+# ingress.yaml is left out on purpose: it creates a load balancer that bills by the hour, so
+# it stays a manual choice (kubectl apply -f k8s/ingress.yaml).
+#
+# The manual runbook still works file by file: sed "s/PROJECT_ID/..." k8s/x.yaml | kubectl apply -f -
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+resources:
+  - namespace.yaml
+  - configmap.yaml
+  - serviceaccount.yaml
+  - secretproviderclass.yaml
+  - migrate-job.yaml
+  - api.yaml
+  - web.yaml

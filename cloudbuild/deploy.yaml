@@ -1,0 +1,30 @@
+# deploy: used by two triggers, as ci-deploy (Phase 7A design, section 7):
+#   deploy-on-push  every push to main; deploys that commit if the cluster and Cloud SQL are up
+#   deploy-manual   run by hand at session start (or with --sha=OLDER for a rollback)
+# Read from main only. The steps are in cloudbuild/scripts/deploy.sh; when nothing is running
+# (the usual case) it prints "SKIPPED: ..." and the build is green.
+#
+# Rollback to an older commit whose migrations are behind the database's:
+#   gcloud builds triggers run deploy-manual --region=us-east4 --sha=OLDER --substitutions=_SKIP_MIGRATE=true
+
+steps:
+  - id: deploy
+    # The full Cloud SDK image: gcloud, kubectl (with kustomize built in) and
+    # gke-gcloud-auth-plugin. The smaller "-stable" variant no longer ships kubectl. Pinned
+    # by the multi-arch index digest; Cloud Build pulls its linux/amd64 image.
+    name: gcr.io/google.com/cloudsdktool/google-cloud-cli:594.0.0@sha256:f0e26238be0d5ab97ee54794ce588ebb130c7df315f8d4a4b174424065fb79be
+    entrypoint: bash
+    args: ['cloudbuild/scripts/deploy.sh']
+    env:
+      - PROJECT_ID=$PROJECT_ID
+      - SHORT_SHA=$SHORT_SHA
+      - SKIP_MIGRATE=$_SKIP_MIGRATE
+
+substitutions:
+  _SKIP_MIGRATE: 'false'
+
+# Worst case: 15 min waiting for images + 5 min migrate + 2 x 5 min rollouts + pulls.
+timeout: 2100s
+
+options:
+  logging: CLOUD_LOGGING_ONLY
