@@ -1,0 +1,72 @@
+# build-push: runs on every push to main, as ci-build (Phase 7A design, sections 3 and 6).
+# Tests, then both images tagged with the commit's short SHA, pushed to the exit-ticket
+# repository with SLSA build provenance. This file is read from main, which only changes
+# through a reviewed PR with a green pr-check (the ruleset), so it's trusted config.
+#
+# Pushing happens through the "images:" field at the very end, and only if every step
+# succeeded. So the image builds run in parallel with the tests and still nothing is pushed
+# unless the tests passed: what gets pushed is what passed.
+#
+# Reruns: the repository's tags are immutable. A rerun of a build that already pushed fails
+# at the push ("already built"), which is expected and documented (7A section 6). A rerun of
+# a build that failed before pushing works normally.
+
+steps:
+  # Same throwaway Postgres and test suite as pr-check.
+  - id: postgres
+    name: gcr.io/cloud-builders/docker@sha256:3aec31447a9396fe31802f3fcc2f12ce5898070fc501bb6a2b91932d6686b8b0
+    args:
+      - run
+      - --detach
+      - --network=cloudbuild
+      - --name=pg
+      - --env=POSTGRES_USER=exitticket
+      - --env=POSTGRES_PASSWORD=localdev
+      - --env=POSTGRES_DB=exitticket
+      - postgres:16@sha256:ce81150802644ddfac1db4da9e63be6f2a3818aa6ee98a7a28838aeea65dc37a
+    waitFor: ['-']
+
+  - id: tests
+    name: python:3.12.15-slim-trixie@sha256:a0f57064cbdcd6285fa45f51237ab0b35ea8ebaed06a1f5973e89e19dfb86704
+    dir: app/api
+    entrypoint: bash
+    args: ['../../cloudbuild/scripts/pr-tests.sh']
+    env:
+      - TEST_DATABASE_URL=postgresql+psycopg://exitticket:localdev@pg:5432/exitticket_test
+    waitFor: ['postgres']
+
+  # The images, tagged exactly like scripts/push-images.sh: REPO/NAME:SHORT_SHA, with the full
+  # commit as a label inside the image. Cloud Build workers are linux/amd64, so no --platform
+  # (CLAUDE.md rule 6 holds by itself). BuildKit for the web Dockerfile's COPY --chmod.
+  - id: build-api
+    name: gcr.io/cloud-builders/docker@sha256:3aec31447a9396fe31802f3fcc2f12ce5898070fc501bb6a2b91932d6686b8b0
+    args:
+      - build
+      - --label=org.opencontainers.image.revision=$COMMIT_SHA
+      - --tag=us-east4-docker.pkg.dev/$PROJECT_ID/exit-ticket/api:$SHORT_SHA
+      - app/api
+    env: ['DOCKER_BUILDKIT=1']
+    waitFor: ['-']
+
+  - id: build-web
+    name: gcr.io/cloud-builders/docker@sha256:3aec31447a9396fe31802f3fcc2f12ce5898070fc501bb6a2b91932d6686b8b0
+    args:
+      - build
+      - --label=org.opencontainers.image.revision=$COMMIT_SHA
+      - --tag=us-east4-docker.pkg.dev/$PROJECT_ID/exit-ticket/web:$SHORT_SHA
+      - app/web
+    env: ['DOCKER_BUILDKIT=1']
+    waitFor: ['-']
+
+# Pushed after all steps succeed. Only images listed here get build provenance.
+images:
+  - us-east4-docker.pkg.dev/$PROJECT_ID/exit-ticket/api:$SHORT_SHA
+  - us-east4-docker.pkg.dev/$PROJECT_ID/exit-ticket/web:$SHORT_SHA
+
+timeout: 900s
+
+options:
+  # Logs stay in Cloud Logging (design decision g; required with a user-specified SA).
+  logging: CLOUD_LOGGING_ONLY
+  # Write SLSA provenance for the pushed images, and fail the build if it can't be generated.
+  requestedVerifyOption: VERIFIED

@@ -15,6 +15,7 @@ database is Cloud SQL; secrets come from Secret Manager. Explanations in
 | `api.yaml` | Deployment (api + Cloud SQL Auth Proxy native sidecar + secrets volume) + ClusterIP Service `api` (port 8000) |
 | `web.yaml` | Deployment + ClusterIP Service `web` (port 80 → nginx on 8080) |
 | `ingress.yaml` | Ingress `web` → external Application Load Balancer (**bills hourly**) |
+| `kustomization.yaml` | Lists every file above **except `ingress.yaml`**. Since Phase 7C, Cloud Build deploys with it ([docs/phase-7c-deploy.md](../docs/phase-7c-deploy.md)): an overlay sets the commit's image digests, then `kubectl kustomize` renders everything |
 
 **No secret is in this folder or in a Kubernetes Secret.** `scripts/create-app-secrets.sh` creates them in Secret
 Manager; the GKE Secret Manager add-on mounts them into the api and migrate pods at `/var/secrets/exit-ticket`.
@@ -39,6 +40,10 @@ The proxy sidecars use `--private-ip`: they reach Cloud SQL at its private IP on
 work inside that VPC.
 
 ## Apply order
+
+Since Phase 7C the normal path is `gcloud builds triggers run deploy-manual --region=us-east4 --branch=main`,
+which does all of the below as `ci-deploy`. The manual steps stay for troubleshooting and for when Cloud Build is
+down.
 
 Run from the repo root, after `gcloud container clusters get-credentials`.
 

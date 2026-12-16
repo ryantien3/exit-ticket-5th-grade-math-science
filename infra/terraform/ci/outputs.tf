@@ -1,4 +1,4 @@
-# Emails of the four CI identities, for the triggers (later in 7B) and verification.
+# Emails of the four CI identities and the trigger names, for gcloud and verification.
 
 output "sa_emails" {
   description = "CI service account emails by job: pr, build, deploy, drift."
@@ -13,4 +13,13 @@ output "sa_emails" {
 output "pr_check_trigger" {
   description = "pr-check trigger name, for gcloud builds triggers describe/list."
   value       = google_cloudbuild_trigger.pr_check.name
+}
+
+output "triggers" {
+  description = "Phase 7C trigger names: build-push, deploy-on-push, deploy-manual."
+  value = [
+    google_cloudbuild_trigger.build_push.name,
+    google_cloudbuild_trigger.deploy_on_push.name,
+    google_cloudbuild_trigger.deploy_manual.name,
+  ]
 }

@@ -26,3 +26,67 @@ resource "google_cloudbuild_trigger" "pr_check" {
     }
   }
 }
+
+# Every push to main (in practice: every merged PR), as ci-build. Tests, then both images
+# tagged with the commit's short SHA, pushed with provenance. The config is read from main.
+resource "google_cloudbuild_trigger" "build_push" {
+  location        = var.region
+  name            = "build-push"
+  description     = "Push to main: tests, build api and web, push as :SHORT_SHA with provenance"
+  service_account = google_service_account.build.id
+  filename        = "cloudbuild/build-push.yaml"
+
+  repository_event_config {
+    repository = google_cloudbuildv2_repository.exit_ticket.id
+
+    push {
+      branch = "^main$"
+    }
+  }
+}
+
+# The same push, as ci-deploy. Not chained to build-push on purpose: ci-build can't start
+# builds as ci-deploy. The deploy checks whether the cluster and Cloud SQL are up (else a green
+# "SKIPPED"), then waits for this commit's images to appear.
+resource "google_cloudbuild_trigger" "deploy_on_push" {
+  location        = var.region
+  name            = "deploy-on-push"
+  description     = "Push to main: deploy that commit if the cluster and Cloud SQL are up, else SKIPPED"
+  service_account = google_service_account.deploy.id
+  filename        = "cloudbuild/deploy.yaml"
+
+  repository_event_config {
+    repository = google_cloudbuildv2_repository.exit_ticket.id
+
+    push {
+      branch = "^main$"
+    }
+  }
+}
+
+# Run by hand at session start (gcloud builds triggers run deploy-manual --region=us-east4
+# --branch=main), or with --sha=OLDER and _SKIP_MIGRATE=true for a rollback. A manual trigger
+# has no event, so it names its source (main) and where its config comes from (main as well).
+resource "google_cloudbuild_trigger" "deploy_manual" {
+  location        = var.region
+  name            = "deploy-manual"
+  description     = "Manual: deploy main (or --sha) to the cluster; session start and rollback"
+  service_account = google_service_account.deploy.id
+
+  source_to_build {
+    repository = google_cloudbuildv2_repository.exit_ticket.id
+    ref        = "refs/heads/main"
+    repo_type  = "GITHUB"
+  }
+
+  git_file_source {
+    repository = google_cloudbuildv2_repository.exit_ticket.id
+    path       = "cloudbuild/deploy.yaml"
+    revision   = "refs/heads/main"
+    repo_type  = "GITHUB"
+  }
+
+  substitutions = {
+    _SKIP_MIGRATE = "false"
+  }
+}
