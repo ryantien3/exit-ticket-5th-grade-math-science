@@ -11,6 +11,11 @@ locals {
     # Cloud Scheduler starts the daily Terraform drift check (Phase 7, via Pub/Sub).
     "cloudscheduler.googleapis.com",
     "compute.googleapis.com",
+    # Container Analysis stores the SLSA build provenance that build-push requests with
+    # requestedVerifyOption: VERIFIED (Phase 7C). Without it the images push but the build
+    # fails ("Failed to verify build"). Metadata storage only, free; vulnerability scanning is
+    # a different API (containerscanning), deliberately not enabled because it bills per image.
+    "containeranalysis.googleapis.com",
     "container.googleapis.com",
     "iam.googleapis.com",
     "iamcredentials.googleapis.com",
