@@ -23,3 +23,12 @@ output "triggers" {
     google_cloudbuild_trigger.deploy_manual.name,
   ]
 }
+
+output "drift_trigger" {
+  description = "Phase 7D drift trigger and the Scheduler job that starts it daily."
+  value = {
+    trigger   = google_cloudbuild_trigger.drift.name
+    scheduler = google_cloud_scheduler_job.drift.name
+    topic     = google_pubsub_topic.drift.name
+  }
+}
