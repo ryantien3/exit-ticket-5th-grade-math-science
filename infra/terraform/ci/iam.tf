@@ -112,12 +112,7 @@ resource "google_cloudbuildv2_connection_iam_member" "drift_viewer" {
   member   = google_service_account.drift.member
 }
 
-# --- You, on ci-drift only --------------------------------------------------------------
-
-# Lets you run terraform plan as ci-drift from the Mac (GOOGLE_IMPERSONATE_SERVICE_ACCOUNT)
-# to find missing roles without waiting for builds. Removable after 7D.
-resource "google_service_account_iam_member" "admin_impersonates_drift" {
-  service_account_id = google_service_account.drift.name
-  role               = "roles/iam.serviceAccountTokenCreator"
-  member             = var.admin_member
-}
+# No human can impersonate ci-drift. During 7D you had serviceAccountTokenCreator on it, to
+# plan every layer as ci-drift from the Mac (GOOGLE_IMPERSONATE_SERVICE_ACCOUNT) and find
+# missing roles without waiting for builds; removed once its roles were proven. To test new
+# roles again: add a google_service_account_iam_member for var.admin_member back, temporarily.

@@ -15,7 +15,7 @@ variable "region" {
 }
 
 variable "admin_member" {
-  description = "You, as an IAM member (\"user:EMAIL\"). Allowed to impersonate ci-drift to test its roles. Set it in terraform.tfvars."
+  description = "You, as an IAM member (\"user:EMAIL\"). Passed to the drift trigger as _ADMIN_MEMBER, for planning the foundation layer. Set it in terraform.tfvars."
   type        = string
 
   validation {

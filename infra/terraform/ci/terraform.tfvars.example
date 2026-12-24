@@ -2,7 +2,7 @@
 #   cp terraform.tfvars.example terraform.tfvars
 project_id = "PROJECT_ID"
 
-# You, the human admin: may impersonate ci-drift to test its read-only roles.
+# You, the human admin. Passed to the drift trigger as _ADMIN_MEMBER (the foundation layer needs it).
 admin_member = "user:YOUR_EMAIL"
 
 # From `gcloud builds connections describe exit-ticket-github --region=us-east4`
