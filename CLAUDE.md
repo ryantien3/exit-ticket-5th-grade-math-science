@@ -27,3 +27,5 @@ app/api (Python 3.12, FastAPI) · app/web (frontend) · infra/terraform · k8s �
 5. Use only synthetic student data. No real student names or information, ever.
 6. Docker images must be built for linux/amd64 (my laptop is an M2 Mac).
 7. Keep costs low: smallest viable tiers; remind me to tear down infrastructure when idle.
+8. Never access my Google Drive or other personal connectors (Docs, email, calendar) unless I explicitly ask
+   in that message. If something I mention isn't in the repo, ask where it is or write the text in your reply.
