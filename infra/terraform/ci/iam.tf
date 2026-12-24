@@ -34,6 +34,10 @@ locals {
     "drift-pubsub"   = { sa = google_service_account.drift, role = "roles/pubsub.viewer" }
     "drift-services" = { sa = google_service_account.drift, role = "roles/serviceusage.serviceUsageViewer" }
     "drift-project"  = { sa = google_service_account.drift, role = "roles/browser" }
+    # Added in 7D, when the drift check took in this ci layer. Triggers and Scheduler jobs
+    # have no IAM of their own. builds.viewer reads triggers and build metadata, not logs.
+    "drift-triggers"  = { sa = google_service_account.drift, role = "roles/cloudbuild.builds.viewer" }
+    "drift-scheduler" = { sa = google_service_account.drift, role = "roles/cloudscheduler.viewer" }
   }
 }
 
@@ -97,6 +101,15 @@ resource "google_bigquery_dataset_iam_member" "drift_metadata" {
   dataset_id = local.dataset_id
   role       = "roles/bigquery.metadataViewer"
   member     = google_service_account.drift.member
+}
+
+# Drift (7D): read the GitHub connection and its repository link, on this connection only.
+# The connection holds only the name of the token's secret version, never the token.
+resource "google_cloudbuildv2_connection_iam_member" "drift_viewer" {
+  location = var.region
+  name     = google_cloudbuildv2_connection.github.name
+  role     = "roles/cloudbuild.connectionViewer"
+  member   = google_service_account.drift.member
 }
 
 # --- You, on ci-drift only --------------------------------------------------------------

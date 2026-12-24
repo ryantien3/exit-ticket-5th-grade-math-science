@@ -1,0 +1,44 @@
+# drift: the daily Terraform drift check, as ci-drift (Phase 7A design, section 8).
+# Started by Cloud Scheduler (05:00 Eastern) through Pub/Sub topic ci-drift, or by hand:
+#   gcloud scheduler jobs run ci-drift --location=us-east4
+# Read from main only. Read-only throughout: plans with -lock=false, no -out, no apply.
+# Green = every layer is as expected; red = drift or an error, named in the summary at the end.
+
+steps:
+  # 1. Look: what is running right now? So a session in progress never looks like drift.
+  # Same pinned image as deploy.yaml (it's already in Cloud Build's cache more often).
+  - id: look
+    name: gcr.io/google.com/cloudsdktool/google-cloud-cli:594.0.0@sha256:f0e26238be0d5ab97ee54794ce588ebb130c7df315f8d4a4b174424065fb79be
+    entrypoint: bash
+    args:
+      - -c
+      - |
+        set -euo pipefail
+        gcloud sql instances describe exit-ticket-db --format="value(settings.activationPolicy)" > /workspace/drift-sql-policy
+        gcloud container clusters list --region=us-east4 --filter="name=exit-ticket" --format="value(name)" > /workspace/drift-cluster
+        echo "cloud sql activation policy:"; cat /workspace/drift-sql-policy
+        echo "cluster (empty = absent):"; cat /workspace/drift-cluster
+
+  # 2. Plan every layer and compare each exit code with the expected one.
+  - id: plan
+    name: hashicorp/terraform:1.17.2@sha256:6e9c1e647c31a960dc9b59e13272f9111d90010c10b717f77ffb324767660475
+    entrypoint: sh
+    args: ['cloudbuild/scripts/drift.sh']
+    env:
+      - TF_VAR_project_id=$PROJECT_ID
+      - TF_VAR_admin_member=$_ADMIN_MEMBER
+      - TF_VAR_github_app_installation_id=$_GITHUB_APP_INSTALLATION_ID
+      - TF_VAR_github_repo_uri=$_GITHUB_REPO_URI
+
+# Set on the trigger (ci layer, from its gitignored tfvars). Empty defaults so a build without
+# them fails loudly in the script instead of planning with wrong values.
+substitutions:
+  _ADMIN_MEMBER: ''
+  _GITHUB_APP_INSTALLATION_ID: ''
+  _GITHUB_REPO_URI: ''
+
+# Six inits and plans take a few minutes; 20 means something is stuck.
+timeout: 1200s
+
+options:
+  logging: CLOUD_LOGGING_ONLY
