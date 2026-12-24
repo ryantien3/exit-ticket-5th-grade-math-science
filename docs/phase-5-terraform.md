@@ -365,6 +365,10 @@ what a scheduled drift check in CI (Phase 7) would test.
 | cluster | `1 to add`, exit 2: **not drift**, the cluster is destroyed between sessions by design | ✅ `google_container_cluster.main will be created`, `Plan: 1 to add`, exit 2 |
 | analytics (since 6B) | `No changes`, exit 0: add `terraform -chdir=infra/terraform/analytics plan -detailed-exitcode` to the block | ✅ exit 0 after the 6B apply and smoke test |
 
+**Since [7D](phase-7d-drift.md), this check runs every day by itself:** Cloud Scheduler → Pub/Sub → the `drift` trigger
+plans all six layers (`ci` included) as the read-only `ci-drift`, with the expectations above, and goes red naming the
+layer. The last result is part of the session-start checks ([Phase 7](phase-7-cicd.md#session-additions)).
+
 ### How drift would be handled
 
 | Situation | Response | Example from this project |
@@ -415,11 +419,12 @@ lifted deliberately.
 | # | Layer | Lift first | Then | Why this order |
 |---|---|---|---|---|
 | 1 | Kubernetes | — | `kubectl delete -f k8s/ingress.yaml`, `kubectl delete namespace exit-ticket` | The in-cluster controllers delete the load balancer and NEGs |
-| 2 | `cluster` | — (`deletion_protection = false` already) | `terraform destroy` | Nothing depends on it |
-| 3 | `data` | Optionally a final export to Cloud Storage. `deletion_policy = "DELETE"` on all three, `deletion_protection = false`, `settings.deletion_protection_enabled = false`; apply | `terraform destroy` (the instance's backups go with it unless `retain_backups_on_delete`) | Cloud SQL must be gone before the peering can be removed |
-| 4 | `analytics` | Optionally a final `bq extract` of `answer_events` to Cloud Storage. Table: `deletion_protection = false`, remove `prevent_destroy`. Dataset: `deletion_policy = "DELETE"`, remove `prevent_destroy`; `delete_contents_on_destroy` may stay `false` because Terraform deletes the table and views first. The 8 views (clean, 4 label, 3 reporting; 6E) have no locks. Delete the Data Studio report by hand; apply | `terraform destroy` | Its IAM grants name foundation's `exit-ticket-api`, and it reads foundation's state; destroying foundation first would leave grants for a deleted account and a remote-state read that fails |
-| 5 | `foundation` | `deletion_policy = "REMOVE_PEERING"` on the PSA connection, `"DELETE"` on the network, SAs and repository, `deletion_protection = false` on the secrets; apply | `terraform destroy` (APIs stay on: `disable_on_destroy = false`) | Google can take days to release the producer subnet; `REMOVE_PEERING` deletes the peering directly once Cloud SQL is gone |
-| 6 | `bootstrap` | Migrate its state back to local (remove `backend.tf`, `init -migrate-state`); `deletion_policy = "DELETE"`, `force_destroy = true`, remove `prevent_destroy`; apply | `terraform destroy` | It holds every other layer's state, so it goes last |
+| 2 | `ci` (since 7B) | Delete the ruleset `protect-main` on GitHub (it requires `pr-check`, which stops reporting); `deletion_protection = false` on the GitHub token secret; apply | `terraform destroy`, then uninstall the Google Cloud Build app in GitHub | It grants roles on foundation's repository, analytics' dataset and bootstrap's bucket and reads foundation's state; going early also stops deploys and the daily drift check ([Phase 7 §Teardown](phase-7-cicd.md#teardown-order-end-of-project)) |
+| 3 | `cluster` | — (`deletion_protection = false` already) | `terraform destroy` | Nothing depends on it |
+| 4 | `data` | Optionally a final export to Cloud Storage. `deletion_policy = "DELETE"` on all three, `deletion_protection = false`, `settings.deletion_protection_enabled = false`; apply | `terraform destroy` (the instance's backups go with it unless `retain_backups_on_delete`) | Cloud SQL must be gone before the peering can be removed |
+| 5 | `analytics` | Optionally a final `bq extract` of `answer_events` to Cloud Storage. Table: `deletion_protection = false`, remove `prevent_destroy`. Dataset: `deletion_policy = "DELETE"`, remove `prevent_destroy`; `delete_contents_on_destroy` may stay `false` because Terraform deletes the table and views first. The 8 views (clean, 4 label, 3 reporting; 6E) have no locks. Delete the Data Studio report by hand; apply | `terraform destroy` | Its IAM grants name foundation's `exit-ticket-api`, and it reads foundation's state; destroying foundation first would leave grants for a deleted account and a remote-state read that fails |
+| 6 | `foundation` | `deletion_policy = "REMOVE_PEERING"` on the PSA connection, `"DELETE"` on the network, SAs and repository, `deletion_protection = false` on the secrets; apply | `terraform destroy` (APIs stay on: `disable_on_destroy = false`) | Google can take days to release the producer subnet; `REMOVE_PEERING` deletes the peering directly once Cloud SQL is gone |
+| 7 | `bootstrap` | Migrate its state back to local (remove `backend.tf`, `init -migrate-state`); `deletion_policy = "DELETE"`, `force_destroy = true`, remove `prevent_destroy`; apply | `terraform destroy` | It holds every other layer's state, so it goes last |
 
 Afterwards: the [Phase 4 §7](phase-4-cloud-sql.md#7-teardown) verify list should be empty apart from the `default`
 network, then `gcloud projects delete` if the whole project goes.
