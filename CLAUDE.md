@@ -9,7 +9,7 @@ every question is tagged with a NY standard so teachers see mastery by standard.
 - Science (NYS P-12 Science Learning Standards): 5-PS1 (matter and its interactions)
 
 ## Architecture (target)
-GKE Autopilot (api + web) → Cloud SQL Postgres; answer events → Pub/Sub → BigQuery → Looker Studio.
+GKE Autopilot (api + web) → Cloud SQL Postgres; answer events → Pub/Sub → BigQuery → Data Studio (formerly Looker Studio).
 Artifact Registry, Secret Manager, Workload Identity, Cloud Build CI/CD, Terraform with remote state in GCS.
 Region: us-east4 (zone us-east4-a).
 Roadmap: see README.md, Roadmap section (phases 0-8 mapped to ACE exam domains).
@@ -27,3 +27,5 @@ app/api (Python 3.12, FastAPI) · app/web (frontend) · infra/terraform · k8s �
 5. Use only synthetic student data. No real student names or information, ever.
 6. Docker images must be built for linux/amd64 (my laptop is an M2 Mac).
 7. Keep costs low: smallest viable tiers; remind me to tear down infrastructure when idle.
+8. Never access my Google Drive or other personal connectors (Docs, email, calendar) unless I explicitly ask
+   in that message. If something I mention isn't in the repo, ask where it is or write the text in your reply.

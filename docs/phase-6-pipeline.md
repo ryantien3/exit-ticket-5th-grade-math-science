@@ -65,7 +65,7 @@ student ─▶ web (nginx) ─▶ api (GKE) ──commit──▶ Cloud SQL answ
 ## Teardown order (end of project)
 
 The full table is in [phase-5-terraform.md §9](phase-5-terraform.md#9-end-of-project-teardown):
-**Kubernetes → cluster → data → analytics → foundation → bootstrap.**
+**Kubernetes → ci → cluster → data → analytics → foundation → bootstrap** (`ci` since Phase 7, [why](phase-7-cicd.md#teardown-order-end-of-project)).
 
 **Why analytics goes before foundation:** it grants roles to foundation's `exit-ticket-api` and reads foundation's
 state.
