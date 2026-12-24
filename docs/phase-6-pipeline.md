@@ -1,9 +1,16 @@
 # Phase 6 — The analytics pipeline on one page
 
 Every graded answer is saved in Cloud SQL, then published as an event. The events land in BigQuery, and the reporting
-views and a Data Studio report (Looker Studio's name since April 2026) show mastery by NY standard. Details:
-[6A design](phase-6a-design.md) · [6B Terraform](phase-6b-analytics.md) · [6C publisher](phase-6c-publisher.md) ·
-[6D GKE and drills](phase-6d-gke-pipeline.md) · [6E reporting](phase-6e-dashboard.md).
+views and a Data Studio report (Looker Studio's name since April 2026) show mastery by NY standard.
+
+| Part | What | Doc | PR |
+|---|---|---|---|
+| **6A** (design) | Event contract, Avro schema, failure paths, privacy review, cost | [phase-6a-design.md](phase-6a-design.md) | #28 |
+| **6B** | `analytics` Terraform layer: topic + schema, BigQuery subscription with DLQ, table, clean view | [phase-6b-analytics.md](phase-6b-analytics.md) | #29 |
+| **6C** | The api publishes after commit; no names in any event | [phase-6c-publisher.md](phase-6c-publisher.md) | #30 |
+| **6D** | The publisher on GKE, four drills, deterministic `event_id` | [phase-6d-gke-pipeline.md](phase-6d-gke-pipeline.md) | #31, #32 |
+| **6E** | Clean data, history republished, reporting views, Data Studio report | [phase-6e-dashboard.md](phase-6e-dashboard.md) | #33 |
+| **Phase page** | This page | (this doc) | #33 |
 
 ```
 student ─▶ web (nginx) ─▶ api (GKE) ──commit──▶ Cloud SQL answers        (source of truth, has names)

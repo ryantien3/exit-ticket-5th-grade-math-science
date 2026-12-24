@@ -13,9 +13,12 @@ hands-on practice for the GCP Associate Cloud Engineer exam. All student data is
 
 ## Progress
 
+Each phase has a phase page to start from; [docs/README.md](docs/README.md) explains how the docs are organized and maps every phase to its pages.
+
 - [x] **Phase 0:** Repo setup: project folder structure, secure `.gitignore`, CLAUDE.md
 - [x] **Phase 1:** GCP foundations: gcloud configuration, APIs, IAM, service accounts, audit logs ([notes](docs/phase-1-foundations.md))
 - [x] **Phase 2:** The application, running locally: FastAPI + Postgres API, student and teacher web apps, sign-in, nginx reverse proxy ([notes](docs/phase-2-local-app.md))
+- [x] **Phase 3:** from laptop to Google Cloud, by hand first: two `linux/amd64` images, a private Artifact Registry repository with immutable tags, and the app on GKE Autopilot behind an Ingress; most of the "how" later moved to Terraform (Phase 5) and Cloud Build (Phase 7), the "what" is still in use ([phase page](docs/phase-3-containers-gke.md))
 - [x] **Phase 3A:** Containers, locally: API and web images for linux/amd64 (non-root, no secrets baked in), full-stack compose with dev and full-container profiles, migrations as one-off containers ([notes](docs/phase-3a-containers.md))
 - [x] **Phase 3B:** Artifact Registry: Docker repository in us-east4 with immutable tags and a cleanup policy, keyless Docker auth, images tagged by git SHA and recorded by digest ([notes](docs/phase-3b-artifact-registry.md))
 - [x] **Phase 3C:** GKE Autopilot: api and web deployed by digest with a temporary Postgres, migration Job, probes, ConfigMap and Secrets, hardened non-root pods, tested via port-forward and over public HTTP through a GKE Ingress (container-native load balancing with NEGs), torn down after each session ([notes](docs/phase-3c-gke.md))

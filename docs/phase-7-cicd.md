@@ -3,9 +3,16 @@
 Every pull request is tested by Cloud Build before it can merge; every merge builds both images, tagged with the commit
 and with provenance, and deploys that commit by digest if a session is running; and every morning a read-only
 `terraform plan` of all six layers checks that the cloud still matches the code. Five triggers, four service
-accounts, one per job, each with only what that job needs. Terraform `apply` stays with you. Details:
-[pre-check](phase-7-precheck.md) · [7A design](phase-7a-design.md) · [7B CI foundation](phase-7b-ci.md) ·
-[7C build and deploy](phase-7c-deploy.md) · [7D drift check](phase-7d-drift.md).
+accounts, one per job, each with only what that job needs. Terraform `apply` stays with you.
+
+| Part | What | Doc | PR |
+|---|---|---|---|
+| **Pre-check** | Known-good start; options and decisions (a)–(h) | [phase-7-precheck.md](phase-7-precheck.md) | #34, #35 |
+| **7A** (design) | Triggers, identities, grants, build steps, failure modes, cost | [phase-7a-design.md](phase-7a-design.md) | #36 |
+| **7B** | `ci` layer, four SAs, GitHub connection, `pr-check`, ruleset on `main` | [phase-7b-ci.md](phase-7b-ci.md) | #37 |
+| **7C** | `build-push`, `deploy-on-push`, `deploy-manual`; kustomize by digest | [phase-7c-deploy.md](phase-7c-deploy.md) | #39, #40, #41 |
+| **7D** | Daily drift check; impersonation grant removed | [phase-7d-drift.md](phase-7d-drift.md) | #42, #43, #44 |
+| **Phase page** | This page | (this doc) | #45 |
 
 ```
  GitHub (public repo, ruleset on main)                 Cloud Build, us-east4, default pool
