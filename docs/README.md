@@ -30,7 +30,7 @@ planning lives.
 | 5 | [Terraform runbook](phase-5-terraform.md) | [Pre-check](phase-5-precheck.md) | [5A](phase-5a-bootstrap.md) · [5B](phase-5b-foundation.md) · [5C](phase-5c-network.md) · [5D](phase-5d-cloud-sql.md) · [5E](phase-5e-cluster.md) |
 | 6 | [Analytics pipeline](phase-6-pipeline.md) | [6A design](phase-6a-design.md) | [6B](phase-6b-analytics.md) · [6C](phase-6c-publisher.md) · [6D](phase-6d-gke-pipeline.md) · [6E](phase-6e-dashboard.md) |
 | 7 | [CI/CD with Cloud Build](phase-7-cicd.md) | [Pre-check](phase-7-precheck.md) · [7A design](phase-7a-design.md) | [7B](phase-7b-ci.md) · [7C](phase-7c-deploy.md) · [7D](phase-7d-drift.md) |
-| 8 | (not started) | | |
+| 8 | (in progress) | [8A plan, with the pre-check](phase-8a-plan.md) | |
 
 **Where to look for what:**
 - *Running a session* (start, end, verify): [phase-5-terraform.md §4–6](phase-5-terraform.md#4-starting-a-session),
