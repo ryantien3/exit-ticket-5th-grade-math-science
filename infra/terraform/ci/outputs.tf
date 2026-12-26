@@ -24,6 +24,19 @@ output "triggers" {
   ]
 }
 
+output "trigger_ids" {
+  description = "Trigger name -> ID. The monitoring layer filters build results by ID."
+  value = {
+    for trigger in [
+      google_cloudbuild_trigger.pr_check,
+      google_cloudbuild_trigger.build_push,
+      google_cloudbuild_trigger.deploy_on_push,
+      google_cloudbuild_trigger.deploy_manual,
+      google_cloudbuild_trigger.drift,
+    ] : trigger.name => trigger.trigger_id
+  }
+}
+
 output "drift_trigger" {
   description = "Phase 7D drift trigger and the Scheduler job that starts it daily."
   value = {

@@ -12,6 +12,7 @@
 #   cluster     2, exactly "1 to add" (the cluster)    0
 #   analytics   0                                      0
 #   ci          0                                      0
+#   monitoring  0                                      0
 #
 # Read-only: -lock=false (ci-drift can't write lock files, and a plan never writes state),
 # no -out (a saved plan can hold sensitive values), never apply.
@@ -23,7 +24,7 @@
 set -u
 
 W="${DRIFT_WORKSPACE:-/workspace}"
-LAYERS="bootstrap foundation data cluster analytics ci"
+LAYERS="bootstrap foundation data cluster analytics ci monitoring"
 
 for v in TF_VAR_project_id TF_VAR_admin_member TF_VAR_github_app_installation_id TF_VAR_github_repo_uri; do
     eval "val=\${$v:-}"

@@ -221,7 +221,7 @@ service just to watch the others.
 
 | | Question | Decision | Main reason |
 |---|---|---|---|
-| (a) | Cloud SQL until 8C | **Keep it stopped** | ~$2–4 a month against redoing locks, password, GRANTs and seed |
+| (a) | Cloud SQL until 8C | **Keep it stopped** | Its cost (estimated at ~$2–4 a month, really ~$9) against redoing locks, password, GRANTs and seed |
 | (b) | Failed builds → email | **Log-based alert on the audit entry** | Caught 5 of 5 red builds, `statusDetail` case included (§2.1) |
 | (c) | Missing drift run → email | **PromQL over 25 hours, schedule moved to UTC** | The only simple option that notices a build that never started |
 | (d) | Data Access logs | **Secret Manager reads, Cloud SQL logins, IAM tokens** | They answer "who read, who logged in, who acted as whom" |

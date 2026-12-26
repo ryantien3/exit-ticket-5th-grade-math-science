@@ -1,5 +1,5 @@
 # drift: the daily Terraform drift check, as ci-drift (Phase 7A design, section 8).
-# Started by Cloud Scheduler (05:00 Eastern) through Pub/Sub topic ci-drift, or by hand:
+# Started by Cloud Scheduler (10:00 UTC) through Pub/Sub topic ci-drift, or by hand:
 #   gcloud scheduler jobs run ci-drift --location=us-east4
 # Read from main only. Read-only throughout: plans with -lock=false, no -out, no apply.
 # Green = every layer is as expected; red = drift or an error, named in the summary at the end.
@@ -37,7 +37,7 @@ substitutions:
   _GITHUB_APP_INSTALLATION_ID: ''
   _GITHUB_REPO_URI: ''
 
-# Six inits and plans take a few minutes; 20 means something is stuck.
+# Seven inits and plans take a few minutes; 20 means something is stuck.
 timeout: 1200s
 
 options:
