@@ -24,7 +24,7 @@ student ─▶ web (nginx) ─▶ api (GKE) ──commit──▶ Cloud SQL answ
                              ▼
                   answer_events_clean (one row per event_id)
                              ▼
-     reporting views (real answers only, labels, no names) ─▶ Data Studio report (private, owner's credentials)
+     reporting views (real answers only, labels, no names) ─▶ Data Studio report (private, viewer's credentials)
 
  repair: scripts/republish-answers.py   Cloud SQL ─▶ topic (source=republish), skips answers already in BigQuery
 ```
@@ -93,7 +93,7 @@ The views have no locks. The Data Studio report is deleted by hand (it then just
 - **The outbox gap.** An answer committed but never published, for example in a crash between the two, is recovered
   only by running the republisher. A transactional outbox would close it.
 - **No transitive-dependency lock file** for the api (pinned direct requirements only).
-- **Data Studio on owner's credentials.** Fine while private. Phase 8: viewer's credentials or a dedicated reader
-  before sharing.
+- ~~**Data Studio on owner's credentials.**~~ Closed in [8B](phase-8b-monitoring-access.md#11-data-studio): each viewer
+  now needs their own BigQuery access.
 - **The clean view doesn't prune partitions** (a window function over `event_id`). Fine at this size; at scale,
   materialize (a scheduled query or a materialized table).

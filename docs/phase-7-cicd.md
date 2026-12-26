@@ -105,10 +105,10 @@ drift check from running against layers that are being taken apart.
 | Item | From | Phase 8 work |
 |---|---|---|
 | **No alert when a build fails** (`build-push`, `deploy-on-push`, `deploy-manual`, `drift`) or the Scheduler job fails | 7C, 7D | Alerting: Cloud Build publishes status to the `cloud-builds` Pub/Sub topic once it exists, and logs every build; a log-based or Pub/Sub-based policy emailing on `FAILURE`, and on no drift build in 26 h |
-| `ci-deploy` can run code as the app's identity (pods with the KSA `api` → Workload Identity → `exit-ticket-api`) | 7A §4 | IAM review: accepted, inherent to "CI deploys the app"; the protection is `main`'s ruleset. Document it in the review |
-| `ci-drift`'s `cloudbuild.builds.viewer` reads every build's metadata, substitutions included | 7D | IAM review: check whether a narrower predefined role reads triggers only |
-| `container.developer` and `cloudsql.viewer` for `ci-deploy` at project level | 7A §4 | IAM review: GKE IAM can't name one cluster; RBAC would vanish with the cluster |
-| Drift can't see resources that aren't in Terraform at all | 7D | Cloud Asset Inventory or audit-log queries for resources created outside Terraform |
+| `ci-deploy` can run code as the app's identity (pods with the KSA `api` → Workload Identity → `exit-ticket-api`) | 7A §4 | ✅ Accepted in [8B](phase-8b-monitoring-access.md#83-what-was-accepted): inherent to "CI deploys the app"; the protection is `main`'s ruleset |
+| `ci-drift`'s `cloudbuild.builds.viewer` reads every build's metadata, substitutions included | 7D | ✅ Accepted in 8B: triggers have no permission of their own, so no narrower role exists |
+| `container.developer` and `cloudsql.viewer` for `ci-deploy` at project level | 7A §4 | ✅ Accepted in 8B: GKE IAM can't name one cluster; RBAC would vanish with the cluster |
+| Drift can't see resources that aren't in Terraform at all | 7D | ✅ Listed by hand in [8B](phase-8b-monitoring-access.md#12-what-exists-outside-terraform); the drift check still can't see new ones |
 | The "session in progress" drift case, and a rollback with `--sha` + `_SKIP_MIGRATE=true` | 7C, 7D | Exercise both in a session, ideally with the alerting in place |
 | A skipped deploy pulls a ~3 GB image (~46 s) | 7C | Accepted (free minutes); a slimmer image only if it matters |
 | The GitHub check is named `pr-check (PROJECT_ID)` on a public repo | 7B | Accepted: an ID isn't a credential |

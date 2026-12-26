@@ -235,7 +235,7 @@ SAs, secrets and repository have their own `PREVENT`/`deletion_protection` to li
 
 | Gap | Why it's acceptable now | Later |
 |---|---|---|
-| The default network and its open SSH/RDP rules still exist | Nothing listens; nothing new uses it | Phase 8: delete it (or its `default-allow-*` rules) |
+| The default network and its open SSH/RDP rules still exist | Nothing listens; nothing new uses it | ✅ Deleted in [8B](phase-8b-monitoring-access.md#10-the-default-network) |
 | Cloud SQL still on public IP only | The instance isn't imported yet | Phase 5D: import, add private IP alongside public (decision d) |
 | No VPC flow logs or firewall rule logging | Cost | Turn on when debugging |
 | Single region | Dev | Another subnet + region; the PSA /20 has room |

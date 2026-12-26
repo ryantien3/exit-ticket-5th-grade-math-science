@@ -76,11 +76,11 @@ story of each session.
 | Layer | Owns | Protected by | Not in Terraform, on purpose |
 |---|---|---|---|
 | [`bootstrap`](../infra/terraform/bootstrap/) | State bucket (versioning, lifecycle keeps 10 old versions) | `force_destroy = false`, `deletion_policy = "PREVENT"`, `prevent_destroy` | — |
-| [`foundation`](../infra/terraform/foundation/) | 17 APIs (`bigquerystorage` added in 6B; `disable_on_destroy = false`); `exit-ticket-api`, `exit-ticket-nodes`; 8 additive IAM grants; 3 secret **containers**; the `exit-ticket` repository + cleanup policy; `exit-ticket-vpc`, subnet with `pods`/`services`, PSA range + peering | `PREVENT` on SAs, repository, network, peering; `deletion_protection` on secrets | **Secret values** (they'd be in state in plain text): `scripts/create-app-secrets.sh` and pipes |
+| [`foundation`](../infra/terraform/foundation/) | 19 APIs (`disable_on_destroy = false`); `exit-ticket-api`, `exit-ticket-nodes`; 8 additive IAM grants; 3 Data Access audit log settings ([8B](phase-8b-monitoring-access.md#9-audit-logs)); 3 secret **containers**; the `exit-ticket` repository + cleanup policy; `exit-ticket-vpc`, subnet with `pods`/`services`, PSA range + peering | `PREVENT` on SAs, repository, network, peering; `deletion_protection` on secrets | **Secret values** (they'd be in state in plain text): `scripts/create-app-secrets.sh` and pipes |
 | [`data`](../infra/terraform/data/) | `exit-ticket-db` (public IP proxy-only + private IP `10.40.0.3`), database `exitticket`, IAM user `exit-ticket-api@PROJECT_ID.iam`; `activation_policy` variable (default `NEVER`) | `deletion_protection`, `deletion_policy = "PREVENT"` (all three), `settings.deletion_protection_enabled` | The `postgres` user and password; the in-database `GRANT`s |
 | [`cluster`](../infra/terraform/cluster/) | `exit-ticket` Autopilot: private nodes, external IP endpoint off, DNS endpoint, node SA, Workload Identity, Secret Manager add-on | Nothing, on purpose (`deletion_protection = false`): it holds no data | The Kubernetes manifests (`kubectl`, Cloud Build in Phase 7) |
 | [`analytics`](../infra/terraform/analytics/) ([6B](phase-6b-analytics.md)) | Avro schema `answer-event`; topics `answer-events` (schema, JSON) and `answer-events-dlq`; subscriptions `answer-events-to-bq` (BigQuery, DLQ after 5) and `answer-events-dlq-inspect`; dataset `exit_ticket_analytics` (us-east4), table `answer_events`, view `answer_events_clean`; 4 resource-level IAM grants. Plus `drill.tf`: a dead-letter drill that exists only with `-var="dlq_drill=true"` ([6D §5.3](phase-6d-gke-pipeline.md#53-a-message-bigquery-rejects-dead-letter)) | Dataset: `delete_contents_on_destroy = false`, `deletion_policy = "PREVENT"`, `prevent_destroy`. Table: `deletion_protection`, `prevent_destroy` | The data itself (rows written by Pub/Sub) |
-| [`ci`](../infra/terraform/ci/) ([7B](phase-7b-ci.md)) | `ci-pr-check`, `ci-build`, `ci-deploy`, `ci-drift` and 21 grants (repository, state bucket, dataset, SA and project level); custom role `cloudBuildConnectionSetup` (granted only while `connection_setup = true`); GitHub connection `exit-ticket-github` (imported), its regional token secret container and the service agent's accessor grant (imported); the repository link; Cloud Build triggers | `PREVENT` on the SAs; `deletion_protection` on the token secret | The GitHub authorization and app installation (browser); the **token value** (stored by Cloud Build, never in state); installation ID and repository URL only in the gitignored tfvars |
+| [`ci`](../infra/terraform/ci/) ([7B](phase-7b-ci.md)) | `ci-pr-check`, `ci-build`, `ci-deploy`, `ci-drift` and their grants (repository, state bucket, dataset, connection and project level); custom roles `iamPolicyReader` and `logMetricReader` for `ci-drift`, and `cloudBuildConnectionSetup` (granted only while `connection_setup = true`); GitHub connection `exit-ticket-github` (imported), its regional token secret container and the service agent's accessor grant (imported); the repository link; Cloud Build triggers | `PREVENT` on the SAs; `deletion_protection` on the token secret | The GitHub authorization and app installation (browser); the **token value** (stored by Cloud Build, never in state); installation ID and repository URL only in the gitignored tfvars |
 | [`monitoring`](../infra/terraform/monitoring/) ([8B](phase-8b-monitoring-access.md)) | Email channel, 9 alert policies, log-based metric `drift_build_finished`, one dashboard | Nothing: it holds no data and nothing reads it | Your email address, only in the gitignored tfvars (and state) |
 
 Every layer: `versions.tf` identical (Terraform `~> 1.17.0`, `google ~> 8.11`, locked at 8.11.0 for `darwin_arm64`
@@ -311,9 +311,9 @@ echo "--- dlq (look only)"; gcloud pubsub subscriptions pull answer-events-dlq-i
 echo "--- cluster state"; terraform -chdir=infra/terraform/cluster state list | wc -l
 echo "--- processes"; pgrep -fl "cloud-sql-proxy|kubectl" || echo "none"
 ```
-Healthy (2026-11-18): no clusters, forwarding rules, backend services, NEGs or disks; only `exit-ticket-psa` in
+Healthy (2026-12-26): no clusters, forwarding rules, backend services, NEGs or disks; only `exit-ticket-psa` in
 addresses; `STOPPED NEVER True`; `ACTIVE` for the BigQuery subscription (since 6B: anything else means messages are
-piling up in its backlog and expire after 7 days); an empty DLQ (since 6E); only the four `default-allow-*` rules (none on `exit-ticket-vpc`);
+piling up in its backlog and expire after 7 days); an empty DLQ (since 6E); no firewall rules at all (the `default` network and its four rules were deleted in 8B);
 cluster state `0`; no processes.
 
 ### Any time
@@ -432,8 +432,8 @@ lifted deliberately.
 | 7 | `foundation` | `deletion_policy = "REMOVE_PEERING"` on the PSA connection, `"DELETE"` on the network, SAs and repository, `deletion_protection = false` on the secrets; apply | `terraform destroy` (APIs stay on: `disable_on_destroy = false`) | Google can take days to release the producer subnet; `REMOVE_PEERING` deletes the peering directly once Cloud SQL is gone |
 | 8 | `bootstrap` | Migrate its state back to local (remove `backend.tf`, `init -migrate-state`); `deletion_policy = "DELETE"`, `force_destroy = true`, remove `prevent_destroy`; apply | `terraform destroy` | It holds every other layer's state, so it goes last |
 
-Afterwards: the [Phase 4 §7](phase-4-cloud-sql.md#7-teardown) verify list should be empty apart from the `default`
-network, then `gcloud projects delete` if the whole project goes.
+Afterwards: the [Phase 4 §7](phase-4-cloud-sql.md#7-teardown) verify list should be empty
+(the `default` network went in 8B), then `gcloud projects delete` if the whole project goes.
 
 ---
 
@@ -452,7 +452,7 @@ network, then `gcloud projects delete` if the whole project goes.
 | Shared-core tier, no SLA, slow starts | Open (dev) |
 | Cloud SQL roles on the project | Open (no per-instance IAM; IAM Conditions later) |
 | Secret rotation manual | Open |
-| Data Access logs off | Open |
+| Data Access logs off | ✅ **Closed** in [8B](phase-8b-monitoring-access.md#9-audit-logs): secret reads, database logins, service account tokens |
 | Ingress plain HTTP, ephemeral IP | Open (not used in Phase 5) |
 
 ### New in Phase 5
@@ -464,7 +464,7 @@ network, then `gcloud projects delete` if the whole project goes.
 | Terraform runs from the Mac only; no CI plan, no scheduled drift check | Phase 7 | Cloud Build: `plan` on PRs, `plan -detailed-exitcode` on a schedule |
 | `retain_backups_on_delete = false`, `ssl_mode` allows unencrypted (proxy enforces TLS anyway) | Delete triple-locked; connector enforcement | In-place changes when convenient |
 | `private_endpoint_enforcement_enabled = false` on the cluster | Only this cluster is in the VPC | Turn on, or disable IP endpoints (DNS only) |
-| The default network and its open SSH/RDP rules still exist | Nothing uses them | Phase 8: delete |
+| The default network and its open SSH/RDP rules still exist | Nothing uses them | ✅ Deleted in [8B](phase-8b-monitoring-access.md#10-the-default-network) |
 | No NetworkPolicy | One app | Phase 8: default-deny + web → api |
 | Manifests applied by hand with `sed` | Phase 7 | Cloud Build |
 

@@ -480,7 +480,7 @@ field naming the node the pod runs on. **`--global`**: the backend service of th
 
 | Firewall rule | Created by | Removed when |
 |---|---|---|
-| `default-allow-*` | The `default` network | Never |
+| `default-allow-*` | The `default` network | Deleted with that network in Phase 8B |
 | `gke-exit-ticket-…-all`, `-vms` | Cluster creation (pod and node traffic) | The cluster is deleted |
 | `k8s-fw-l7--…` (health checker ranges) | The Ingress controller, shared by all Ingresses in the cluster | A cleanup pass after the last Ingress is gone |
 
@@ -557,14 +557,14 @@ gcloud compute instances list
 gcloud compute firewall-rules list --format="table(name,sourceRanges.list())"
 ```
 All lists empty (`Listed 0 items.`; `clusters list` may print nothing at all), and only the four
-`default-allow-*` firewall rules left.
+`default-allow-*` firewall rules left (since Phase 8B, none).
 
 Optionally remove the stale kubectl context:
 ```bash
 kubectl config delete-context gke_PROJECT_ID_us-east4_exit-ticket
 ```
 
-**What stays:** the Artifact Registry images (storage only), logs (30 days), the `default` network.
+**What stays:** the Artifact Registry images (storage only), logs (30 days), the `default` network (until Phase 8B).
 
 ### The safety net: a budget alert
 
