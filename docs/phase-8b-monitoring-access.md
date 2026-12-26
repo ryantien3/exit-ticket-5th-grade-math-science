@@ -120,7 +120,26 @@ waits. Restoring the grant with `terraform apply` lets it through.
 
 ## 4. Results
 
-@@RESULTS@@
+Times are New York, 2026-12-26.
+
+| Alert | Fired? | Evidence |
+|---|---|---|
+| No drift check in 25 hours | ✅ 3:47 PM | Closed by itself at 4:02 PM, after the drill's drift run |
+| Red build (`drift`) | ✅ 3:47 PM | About 3 minutes after the build was started |
+| Dead-letter queue is not empty | ✅ 4:00 PM | Published 3:52 PM; 5 attempts; *"STRING(1) has maximum length 1"* |
+| Answer events are not reaching BigQuery | ✅ 4:45 PM | Published 4:04 PM into `RESOURCE_ERROR`; 30 min + 5 min + a few |
+| Red build (`build-push`, `deploy-*`) | Not drilled | Same policy as `drift` with another trigger ID. Its filter matched both real red `build-push` builds in the saved logs ([8A §5.2](phase-8a-plan.md#52-the-alerts)) |
+| Answer event not published | ⏭️ 8C | Needs the running app |
+| Session still running after 6 hours | ⏭️ 8C | Needs Cloud SQL and the cluster; tested with a 10-minute limit |
+
+| Also checked | Result |
+|---|---|
+| The message sent while the connection was broken | Delivered after the repair with the **same `message_id`**. Nothing lost, nothing dead-lettered |
+| `ci-drift` can read the new layer | All seven layers planned as `ci-drift`; impersonation grant removed |
+| Drill resources | `1 added, 4 destroyed`; dead-letter message acked |
+
+**Not needed: the overnight pause** planned in [8A §5.4](phase-8a-plan.md#54-proving-it). Creating the policy with an empty
+metric showed the same thing: it fires with no runs and closes after one.
 
 ---
 
