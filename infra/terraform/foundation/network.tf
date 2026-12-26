@@ -78,5 +78,5 @@ resource "google_service_networking_connection" "psa" {
 }
 
 # No firewall rules of our own: GKE creates (and deletes) the rules a cluster needs, and the
-# Ingress controller adds the health-checker rule. Phase 8: remove the default network (and
-# its default-allow-ssh / -rdp rules open to 0.0.0.0/0) once nothing uses it.
+# Ingress controller adds the health-checker rule. The project's default network, with SSH and
+# RDP open to 0.0.0.0/0, was deleted by hand in Phase 8B: this is the only network.

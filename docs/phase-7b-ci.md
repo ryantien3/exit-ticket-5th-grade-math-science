@@ -124,7 +124,7 @@ field nobody wrote, `deletion_policy = "DELETE"`: it's the provider's general de
 | `ci-pr-check` | `logging.logWriter` | Project. **Nothing else** |
 | `ci-build` | `logging.logWriter`; `artifactregistry.writer` | Project; **repository** `exit-ticket` |
 | `ci-deploy` | `logging.logWriter`, `container.developer`, `cloudsql.viewer`; `artifactregistry.reader` | Project; **repository** |
-| `ci-drift` | `logging.logWriter` + `compute.networkViewer`, `container.clusterViewer`, `cloudsql.viewer`, `iam.securityReviewer`, `secretmanager.viewer`, `pubsub.viewer`, `serviceusage.serviceUsageViewer`, `browser`; `artifactregistry.reader`; `storage.objectViewer` + `storage.legacyBucketReader`; `bigquery.metadataViewer` | Project; **repository**; **state bucket**; **dataset** |
+| `ci-drift` (as of 7B; `iam.securityReviewer` was replaced in [8B](phase-8b-monitoring-access.md#82-the-fix-ci-drift-could-read-every-log)) | `logging.logWriter` + `compute.networkViewer`, `container.clusterViewer`, `cloudsql.viewer`, `iam.securityReviewer`, `secretmanager.viewer`, `pubsub.viewer`, `serviceusage.serviceUsageViewer`, `browser`; `artifactregistry.reader`; `storage.objectViewer` + `storage.legacyBucketReader`; `bigquery.metadataViewer` | Project; **repository**; **state bucket**; **dataset** |
 | you | `iam.serviceAccountTokenCreator` | **SA** `ci-drift` (impersonation for 7D) |
 
 **The design's `ci-pr` became `ci-pr-check`:** `validate` rejected it, because service account IDs need **6–30

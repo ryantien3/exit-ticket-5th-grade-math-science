@@ -63,3 +63,23 @@ resource "google_artifact_registry_repository_iam_member" "nodes_reader" {
 # was removed in Phase 5B: imported as a google_project_iam_member, then this block was
 # deleted, so the apply removed exactly that one member. Don't re-add it; give a workload
 # its own service account instead.
+
+# --- Data Access audit logs -------------------------------------------------------------
+
+# Off by default. Who read a secret's value, who logged in to the database, and who made a
+# token to act as a service account (logged under the IAM API). Each entry lands in the
+# _Default log bucket for 30 days. Only these three: every extra service adds log volume.
+resource "google_project_iam_audit_config" "this" {
+  for_each = {
+    "secretmanager.googleapis.com" = "DATA_READ"
+    "cloudsql.googleapis.com"      = "DATA_WRITE"
+    "iam.googleapis.com"           = "DATA_READ"
+  }
+
+  project = var.project_id
+  service = each.key
+
+  audit_log_config {
+    log_type = each.value
+  }
+}

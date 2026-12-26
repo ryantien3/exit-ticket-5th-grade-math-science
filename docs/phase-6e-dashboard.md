@@ -497,15 +497,15 @@ would quietly drop old and current days.
 
 ### 7.3 Credentials, freshness, sharing
 
-| | Owner's credentials (chosen) | Viewer's credentials |
+| | Owner's credentials (until 8B) | Viewer's credentials (since 8B) |
 |---|---|---|
 | Who needs BigQuery access | Only the owner (Data Viewer + Job User; the project Owner has both) | Every viewer |
 | What a viewer sees | The data as the owner sees it, without their own access | What their own IAM allows |
 | Risk | Sharing the report shares the data | Per-person access, in BigQuery's audit logs |
 | Use when | Private report, or trusted viewers | Real student data, shared with teachers (grant to a group) |
 
-**Decision:** owner's credentials, with the report **private** (never shared). Phase 8 revisits this: viewer's
-credentials or a dedicated service account.
+**Decision:** owner's credentials, with the report **private** (never shared). **Changed in
+[Phase 8B](phase-8b-monitoring-access.md#11-data-studio)** to viewer's credentials.
 
 **Freshness:**
 - **The default:** BigQuery data sources cache for **12 hours** (options: 1–12 hours, or 1–50 minutes).

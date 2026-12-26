@@ -29,7 +29,6 @@ locals {
     "drift-network"  = { sa = google_service_account.drift, role = "roles/compute.networkViewer" }
     "drift-gke"      = { sa = google_service_account.drift, role = "roles/container.clusterViewer" }
     "drift-sql"      = { sa = google_service_account.drift, role = "roles/cloudsql.viewer" }
-    "drift-iam"      = { sa = google_service_account.drift, role = "roles/iam.securityReviewer" }
     "drift-secrets"  = { sa = google_service_account.drift, role = "roles/secretmanager.viewer" }
     "drift-pubsub"   = { sa = google_service_account.drift, role = "roles/pubsub.viewer" }
     "drift-services" = { sa = google_service_account.drift, role = "roles/serviceusage.serviceUsageViewer" }
@@ -129,6 +128,35 @@ resource "google_project_iam_custom_role" "log_metric_reader" {
 resource "google_project_iam_member" "drift_log_metrics" {
   project = var.project_id
   role    = google_project_iam_custom_role.log_metric_reader.name
+  member  = google_service_account.drift.member
+}
+
+# Drift (8B): read who has access to what, plus service accounts and custom roles. Replaces
+# iam.securityReviewer, which has over 2,600 permissions, including reading every log. Project
+# and secret IAM policies are missing here on purpose: browser and secretmanager.viewer read them.
+# A new kind of *_iam_member in any layer may need its getIamPolicy permission added here.
+resource "google_project_iam_custom_role" "iam_policy_reader" {
+  role_id     = "iamPolicyReader"
+  title       = "IAM policy reader"
+  description = "Read the IAM policies, service accounts and custom roles Terraform manages. For the drift check."
+  stage       = "GA"
+  permissions = [
+    "artifactregistry.repositories.getIamPolicy",
+    "bigquery.datasets.getIamPolicy",
+    "bigquery.tables.getIamPolicy",
+    "cloudbuild.connections.getIamPolicy",
+    "iam.roles.get",
+    "iam.serviceAccounts.get",
+    "iam.serviceAccounts.getIamPolicy",
+    "pubsub.subscriptions.getIamPolicy",
+    "pubsub.topics.getIamPolicy",
+    "storage.buckets.getIamPolicy",
+  ]
+}
+
+resource "google_project_iam_member" "drift_iam_policies" {
+  project = var.project_id
+  role    = google_project_iam_custom_role.iam_policy_reader.name
   member  = google_service_account.drift.member
 }
 

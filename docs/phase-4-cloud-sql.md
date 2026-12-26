@@ -464,6 +464,7 @@ pgrep -fl cloud-sql-proxy
 ```
 Healthy (Phase 4D, 2026-10-28): no clusters; six `Listed 0 items.`; `exit-ticket-db` **`STOPPED`**; `describe` →
 `STOPPED NEVER True`; no backups; only the four `default-allow-*` firewall rules; no proxy process.
+Since Phase 8B: **no** firewall rules (the `default` network is deleted), and one on-demand backup.
 
 ### What to keep between sessions
 
