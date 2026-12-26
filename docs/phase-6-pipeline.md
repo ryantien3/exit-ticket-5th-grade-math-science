@@ -56,6 +56,9 @@ student ─▶ web (nginx) ─▶ api (GKE) ──commit──▶ Cloud SQL answ
 | After lost publishes | `republish-answers.py` dry run → `--publish` → rerun | Rerun: `to publish: 0`, reconciliation clean |
 | End | The state and DLQ checks again | `ACTIVE`, empty |
 
+**Since [8B](phase-8b-monitoring-access.md), a backlog over 30 minutes or anything in the dead-letter queue also sends an email**, session or
+not. The checks above are now a double-check, not the only way to find out.
+
 **Nothing in `analytics` is started or stopped.** It stays up between sessions, and so does the report.
 
 ## Costs
@@ -72,7 +75,7 @@ student ─▶ web (nginx) ─▶ api (GKE) ──commit──▶ Cloud SQL answ
 ## Teardown order (end of project)
 
 The full table is in [phase-5-terraform.md §9](phase-5-terraform.md#9-end-of-project-teardown):
-**Kubernetes → ci → cluster → data → analytics → foundation → bootstrap** (`ci` since Phase 7, [why](phase-7-cicd.md#teardown-order-end-of-project)).
+**Kubernetes → monitoring → ci → cluster → data → analytics → foundation → bootstrap** (`ci` since Phase 7, [why](phase-7-cicd.md#teardown-order-end-of-project)).
 
 **Why analytics goes before foundation:** it grants roles to foundation's `exit-ticket-api` and reads foundation's
 state.
@@ -92,6 +95,5 @@ The views have no locks. The Data Studio report is deleted by hand (it then just
 - **No transitive-dependency lock file** for the api (pinned direct requirements only).
 - **Data Studio on owner's credentials.** Fine while private. Phase 8: viewer's credentials or a dedicated reader
   before sharing.
-- **Manual subscription monitoring** (the state and DLQ checks above) until Phase 8 alerting.
 - **The clean view doesn't prune partitions** (a window function over `event_id`). Fine at this size; at scale,
   materialize (a scheduled query or a materialized table).

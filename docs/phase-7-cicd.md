@@ -2,7 +2,7 @@
 
 Every pull request is tested by Cloud Build before it can merge; every merge builds both images, tagged with the commit
 and with provenance, and deploys that commit by digest if a session is running; and every morning a read-only
-`terraform plan` of all six layers checks that the cloud still matches the code. Five triggers, four service
+`terraform plan` of all seven layers checks that the cloud still matches the code. Five triggers, four service
 accounts, one per job, each with only what that job needs. Terraform `apply` stays with you.
 
 | Part | What | Doc | PR |
@@ -29,7 +29,7 @@ accounts, one per job, each with only what that job needs. Terraform `apply` sta
  you, at session start ─────────────────────────▶ deploy-manual   as ci-deploy     yes: wait for images, kustomize
    (or --sha=OLD for a rollback)                                                    by digest, migrate, roll out,
                                                                                     smoke test
- Cloud Scheduler 05:00 New York ─▶ Pub/Sub ci-drift ─▶ drift       as ci-drift      look, then plan all 6 layers
+ Cloud Scheduler 10:00 UTC     ─▶ Pub/Sub ci-drift ─▶ drift       as ci-drift      look, then plan all 7 layers
                                                                                     (read-only, state-aware)
 
  Every build: logs in Cloud Logging only (CLOUD_LOGGING_ONLY), never copied to GitHub.
@@ -64,11 +64,11 @@ accounts, one per job, each with only what that job needs. Terraform `apply` sta
 
 | When | Add to the runbook ([phase-5-terraform.md §4–6](phase-5-terraform.md#4-starting-a-session)) | Healthy |
 |---|---|---|
-| Start, before anything else | Last drift results: `gcloud builds list --region=us-east4 --filter="buildTriggerId=$(gcloud builds triggers describe drift --region=us-east4 --format='value(id)')" --limit=3 --format="table(id,createTime,status)"` | `SUCCESS`, newest under a day old. Red: read its summary, revert or adopt **before** changing anything ([7D §8](phase-7d-drift.md#8-running-and-reading-it)) |
+| Start, before anything else | No open alerts in your inbox ([what each means](phase-8b-monitoring-access.md#5-what-each-email-means)). Last drift results: `gcloud builds list --region=us-east4 --filter="buildTriggerId=$(gcloud builds triggers describe drift --region=us-east4 --format='value(id)')" --limit=3 --format="table(id,createTime,status)"` | `SUCCESS`, newest under a day old. Red: read its summary, revert or adopt **before** changing anything ([7D §8](phase-7d-drift.md#8-running-and-reading-it)) |
 | Start, after Cloud SQL is up | `deploy-manual` (already in §4) | `SUCCESS`, last line `DEPLOYED: <sha> api@sha256:… web@sha256:…` |
 | First session after 7D, once everything is up | `gcloud builds triggers run drift --region=us-east4 --branch=main` | `SUCCESS`, every layer expected **and got 0** (the "session" case, not yet seen in the cloud) |
 | During | Merges deploy themselves (`deploy-on-push`) | Don't merge while a `deploy-manual` runs |
-| End | Nothing new: the next 05:00 drift run checks the teardown for you | Next morning: `SUCCESS` with `cluster 2 2 ok` and Cloud SQL `NEVER` |
+| End | Nothing new: the next drift run (10:00 UTC, 05:00 or 06:00 in New York) checks the teardown for you, and emails you if it's red ([8B](phase-8b-monitoring-access.md)) | Next morning: `SUCCESS` with `cluster 2 2 ok` and Cloud SQL `NEVER` |
 
 **Nothing in `ci` is started or stopped.** Builds bill per minute only while they run.
 
@@ -86,7 +86,7 @@ accounts, one per job, each with only what that job needs. Terraform `apply` sta
 ## Teardown order (end of project)
 
 The full table is in [phase-5-terraform.md §9](phase-5-terraform.md#9-end-of-project-teardown):
-**Kubernetes → ci → cluster → data → analytics → foundation → bootstrap.**
+**Kubernetes → monitoring → ci → cluster → data → analytics → foundation → bootstrap.**
 
 **Why `ci` goes early:** it grants roles on foundation's repository, analytics' dataset and bootstrap's state bucket,
 and reads foundation's state, so it must go before all three. Going first also stops `deploy-on-push` and the daily

@@ -38,6 +38,10 @@ locals {
     # have no IAM of their own. builds.viewer reads triggers and build metadata, not logs.
     "drift-triggers"  = { sa = google_service_account.drift, role = "roles/cloudbuild.builds.viewer" }
     "drift-scheduler" = { sa = google_service_account.drift, role = "roles/cloudscheduler.viewer" }
+    # Added in 8B for the monitoring layer: its alert policies, email channel and dashboard.
+    "drift-alerts"     = { sa = google_service_account.drift, role = "roles/monitoring.alertPolicyViewer" }
+    "drift-channels"   = { sa = google_service_account.drift, role = "roles/monitoring.notificationChannelViewer" }
+    "drift-dashboards" = { sa = google_service_account.drift, role = "roles/monitoring.dashboardViewer" }
   }
 }
 
@@ -110,6 +114,22 @@ resource "google_cloudbuildv2_connection_iam_member" "drift_viewer" {
   name     = google_cloudbuildv2_connection.github.name
   role     = "roles/cloudbuild.connectionViewer"
   member   = google_service_account.drift.member
+}
+
+# Drift (8B): read the definition of a log-based metric. The predefined role with this permission,
+# logging.viewer, could also read every log, so this custom role holds just the one permission.
+resource "google_project_iam_custom_role" "log_metric_reader" {
+  role_id     = "logMetricReader"
+  title       = "Log-based metric reader"
+  description = "Read log-based metric definitions, not logs. For the drift check."
+  stage       = "GA"
+  permissions = ["logging.logMetrics.get"]
+}
+
+resource "google_project_iam_member" "drift_log_metrics" {
+  project = var.project_id
+  role    = google_project_iam_custom_role.log_metric_reader.name
+  member  = google_service_account.drift.member
 }
 
 # No human can impersonate ci-drift. During 7D you had serviceAccountTokenCreator on it, to

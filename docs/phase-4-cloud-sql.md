@@ -239,7 +239,7 @@ at `1/2 Running`. A **native sidecar** (`initContainers` + `restartPolicy: Alway
 | Resource | While a session runs | Between sessions |
 |---|---|---|
 | GKE Autopilot cluster | $0.10/hr fee (free-tier credit) + pods ~$0.015/hr | **Deleted** |
-| Cloud SQL `exit-ticket-db` | ~$0.011/hr compute + disk + IP | **Stopped**: disk (10 GB SSD) + IP, ~$2–4/month. Deleted if no session within 7 days |
+| Cloud SQL `exit-ticket-db` | ~$0.011/hr compute + disk + IP | **Stopped**: disk (10 GB SSD) + IP, ~$9/month (first estimated at $2–4). Deleted if no session within 7 days |
 | Cloud SQL backups | Cents | None exist yet (they only run while the instance is running, at 07:00 UTC) |
 | Secrets (3), service accounts (2), IAM bindings | Free | Free (kept) |
 | Artifact Registry images | Cents | Cents (cleanup policy keeps 5 per image) |
@@ -471,7 +471,7 @@ Healthy (Phase 4D, 2026-10-28): no clusters; six `Listed 0 items.`; `exit-ticket
 |---|---|
 | Service accounts, IAM bindings, secrets | Free; recreating them means repeating §3.1–3.2 |
 | Images | Cents; the manifests pin their digests |
-| Cloud SQL, **stopped** | ~$2–4/month; saves ~15–20 minutes next time. **Delete it if no session is planned within 7 days.** Exception (2026-11-11): `exit-ticket-db` is kept stopped on purpose so Phase 5D can import it into Terraform |
+| Cloud SQL, **stopped** | ~$9/month (first estimated at $2–4); saves ~15–20 minutes next time. **Delete it if no session is planned within 7 days.** Exception (2026-11-11): `exit-ticket-db` is kept stopped on purpose so Phase 5D can import it into Terraform |
 
 ### Deleting the instance
 

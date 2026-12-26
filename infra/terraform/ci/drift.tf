@@ -1,5 +1,5 @@
 # The daily drift check (Phase 7A design, section 8):
-#   Cloud Scheduler, 05:00 Eastern --> Pub/Sub topic ci-drift --> trigger drift, as ci-drift
+#   Cloud Scheduler, 10:00 UTC --> Pub/Sub topic ci-drift --> trigger drift, as ci-drift
 # The build runs a read-only terraform plan in every layer and goes red if any layer differs
 # from what is expected (cloudbuild/drift.yaml, cloudbuild/scripts/drift.sh).
 #
@@ -16,9 +16,10 @@ resource "google_cloud_scheduler_job" "drift" {
   region      = var.region
   name        = "ci-drift"
   description = "Daily: start the Terraform drift check (Pub/Sub ci-drift -> trigger drift)"
-  schedule    = "0 5 * * *"
-  # Follows daylight saving: always 05:00 on the wall clock in New York, outside sessions.
-  time_zone = "America/New_York"
+  schedule    = "0 10 * * *"
+  # UTC, so runs are always exactly 24 h apart: the "No drift check in 25 hours" alert (monitoring
+  # layer) depends on it. 05:00 in New York in winter, 06:00 in summer; outside sessions.
+  time_zone = "Etc/UTC"
 
   pubsub_target {
     topic_name = google_pubsub_topic.drift.id

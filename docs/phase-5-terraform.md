@@ -59,8 +59,10 @@ story of each session.
  ├── cluster/default.tfstate     ◄── cluster/      GKE Autopilot                              each session
  ├── analytics/default.tfstate   ◄── analytics/    Pub/Sub schema, topics, subscriptions,     months, ~$0
  │                                                 BigQuery dataset/table/view, IAM          (added in 6B)
- └── ci/default.tfstate          ◄── ci/           CI service accounts + grants, GitHub       months, ~$0
-                                                   connection, Cloud Build triggers          (added in 7B)
+ ├── ci/default.tfstate          ◄── ci/           CI service accounts + grants, GitHub       months, ~$0
+ │                                                 connection, Cloud Build triggers          (added in 7B)
+ └── monitoring/default.tfstate  ◄── monitoring/   Email channel, alert policies, dashboard   months, $0
+                                                                                             (added in 8B)
 
  Outputs flow one way, read with terraform_remote_state (read-only):
    foundation ──► data      network_id, psa_range_name, api_sa_email
@@ -68,6 +70,7 @@ story of each session.
    data       ──► cluster   connection_name, private_ip (passed through for the manifests)
    foundation ──► analytics api_sa_email
    foundation ──► ci        project_number (the Cloud Build service agent's email)
+   ci         ──► monitoring  trigger_ids (which build an alert is about)
 ```
 
 | Layer | Owns | Protected by | Not in Terraform, on purpose |
@@ -78,6 +81,7 @@ story of each session.
 | [`cluster`](../infra/terraform/cluster/) | `exit-ticket` Autopilot: private nodes, external IP endpoint off, DNS endpoint, node SA, Workload Identity, Secret Manager add-on | Nothing, on purpose (`deletion_protection = false`): it holds no data | The Kubernetes manifests (`kubectl`, Cloud Build in Phase 7) |
 | [`analytics`](../infra/terraform/analytics/) ([6B](phase-6b-analytics.md)) | Avro schema `answer-event`; topics `answer-events` (schema, JSON) and `answer-events-dlq`; subscriptions `answer-events-to-bq` (BigQuery, DLQ after 5) and `answer-events-dlq-inspect`; dataset `exit_ticket_analytics` (us-east4), table `answer_events`, view `answer_events_clean`; 4 resource-level IAM grants. Plus `drill.tf`: a dead-letter drill that exists only with `-var="dlq_drill=true"` ([6D §5.3](phase-6d-gke-pipeline.md#53-a-message-bigquery-rejects-dead-letter)) | Dataset: `delete_contents_on_destroy = false`, `deletion_policy = "PREVENT"`, `prevent_destroy`. Table: `deletion_protection`, `prevent_destroy` | The data itself (rows written by Pub/Sub) |
 | [`ci`](../infra/terraform/ci/) ([7B](phase-7b-ci.md)) | `ci-pr-check`, `ci-build`, `ci-deploy`, `ci-drift` and 21 grants (repository, state bucket, dataset, SA and project level); custom role `cloudBuildConnectionSetup` (granted only while `connection_setup = true`); GitHub connection `exit-ticket-github` (imported), its regional token secret container and the service agent's accessor grant (imported); the repository link; Cloud Build triggers | `PREVENT` on the SAs; `deletion_protection` on the token secret | The GitHub authorization and app installation (browser); the **token value** (stored by Cloud Build, never in state); installation ID and repository URL only in the gitignored tfvars |
+| [`monitoring`](../infra/terraform/monitoring/) ([8B](phase-8b-monitoring-access.md)) | Email channel, 9 alert policies, log-based metric `drift_build_finished`, one dashboard | Nothing: it holds no data and nothing reads it | Your email address, only in the gitignored tfvars (and state) |
 
 Every layer: `versions.tf` identical (Terraform `~> 1.17.0`, `google ~> 8.11`, locked at 8.11.0 for `darwin_arm64`
 and `linux_amd64`), a `backend.tf` with only its `prefix` (the bucket is passed at `init`), `terraform.tfvars.example`
@@ -94,9 +98,10 @@ state, which is what the per-session teardown needs.
 |---|---|---|
 | bootstrap | A few KB: ~$0 | ~$0 |
 | foundation | ~$0: SAs, IAM, VPC, subnet, PSA peering are free; 3 secret versions are within the free tier; images ~100 MB, cents | Same |
-| data | ~$0.011/hr compute + 10 GB SSD + public IPv4 | **Stopped**: disk + IP + one on-demand backup, ~$2–4/month |
+| data | ~$0.011/hr compute + 10 GB SSD + public IPv4 | **Stopped**: disk + IP + one on-demand backup, **~$9/month** (December 2026 bill: $7.95 in 26 days; the ~$2–4 estimated earlier was too low) |
 | cluster | $0.10/hr fee (covered by GKE's free-tier credit for one Autopilot cluster) + Pod requests ~$0.015/hr | **Destroyed**: $0 |
 | analytics | Usage only (KB of messages, rows, queries): ~$0 | Same. Nothing bills by the hour, so it **stays up** |
+| ci, monitoring | ~$0 | Same: both **stay up** |
 | Ingress (optional, kubectl) | ~$0.025/hr | Deleted |
 
 A 3-hour session is about $0.40 gross, cents net of credits. The private IP and the peering add nothing.
@@ -366,8 +371,8 @@ what a scheduled drift check in CI (Phase 7) would test.
 | analytics (since 6B) | `No changes`, exit 0: add `terraform -chdir=infra/terraform/analytics plan -detailed-exitcode` to the block | ✅ exit 0 after the 6B apply and smoke test |
 
 **Since [7D](phase-7d-drift.md), this check runs every day by itself:** Cloud Scheduler → Pub/Sub → the `drift` trigger
-plans all six layers (`ci` included) as the read-only `ci-drift`, with the expectations above, and goes red naming the
-layer. The last result is part of the session-start checks ([Phase 7](phase-7-cicd.md#session-additions)).
+plans all seven layers (`ci` and `monitoring` included) as the read-only `ci-drift`, with the expectations above, and goes red naming the
+layer. Since [8B](phase-8b-monitoring-access.md), a red check or a missing one sends an email. The last result is part of the session-start checks ([Phase 7](phase-7-cicd.md#session-additions)).
 
 ### How drift would be handled
 
@@ -419,12 +424,13 @@ lifted deliberately.
 | # | Layer | Lift first | Then | Why this order |
 |---|---|---|---|---|
 | 1 | Kubernetes | — | `kubectl delete -f k8s/ingress.yaml`, `kubectl delete namespace exit-ticket` | The in-cluster controllers delete the load balancer and NEGs |
-| 2 | `ci` (since 7B) | Delete the ruleset `protect-main` on GitHub (it requires `pr-check`, which stops reporting); `deletion_protection = false` on the GitHub token secret; apply | `terraform destroy`, then uninstall the Google Cloud Build app in GitHub | It grants roles on foundation's repository, analytics' dataset and bootstrap's bucket and reads foundation's state; going early also stops deploys and the daily drift check ([Phase 7 §Teardown](phase-7-cicd.md#teardown-order-end-of-project)) |
-| 3 | `cluster` | — (`deletion_protection = false` already) | `terraform destroy` | Nothing depends on it |
-| 4 | `data` | Optionally a final export to Cloud Storage. `deletion_policy = "DELETE"` on all three, `deletion_protection = false`, `settings.deletion_protection_enabled = false`; apply | `terraform destroy` (the instance's backups go with it unless `retain_backups_on_delete`) | Cloud SQL must be gone before the peering can be removed |
-| 5 | `analytics` | Optionally a final `bq extract` of `answer_events` to Cloud Storage. Table: `deletion_protection = false`, remove `prevent_destroy`. Dataset: `deletion_policy = "DELETE"`, remove `prevent_destroy`; `delete_contents_on_destroy` may stay `false` because Terraform deletes the table and views first. The 8 views (clean, 4 label, 3 reporting; 6E) have no locks. Delete the Data Studio report by hand; apply | `terraform destroy` | Its IAM grants name foundation's `exit-ticket-api`, and it reads foundation's state; destroying foundation first would leave grants for a deleted account and a remote-state read that fails |
-| 6 | `foundation` | `deletion_policy = "REMOVE_PEERING"` on the PSA connection, `"DELETE"` on the network, SAs and repository, `deletion_protection = false` on the secrets; apply | `terraform destroy` (APIs stay on: `disable_on_destroy = false`) | Google can take days to release the producer subnet; `REMOVE_PEERING` deletes the peering directly once Cloud SQL is gone |
-| 7 | `bootstrap` | Migrate its state back to local (remove `backend.tf`, `init -migrate-state`); `deletion_policy = "DELETE"`, `force_destroy = true`, remove `prevent_destroy`; apply | `terraform destroy` | It holds every other layer's state, so it goes last |
+| 2 | `monitoring` (since 8B) | — | `terraform destroy` | It reads `ci`'s state, and it stops alerts about builds that are about to disappear |
+| 3 | `ci` (since 7B) | Delete the ruleset `protect-main` on GitHub (it requires `pr-check`, which stops reporting); `deletion_protection = false` on the GitHub token secret; apply | `terraform destroy`, then uninstall the Google Cloud Build app in GitHub | It grants roles on foundation's repository, analytics' dataset and bootstrap's bucket and reads foundation's state; going early also stops deploys and the daily drift check ([Phase 7 §Teardown](phase-7-cicd.md#teardown-order-end-of-project)) |
+| 4 | `cluster` | — (`deletion_protection = false` already) | `terraform destroy` | Nothing depends on it |
+| 5 | `data` | Optionally a final export to Cloud Storage. `deletion_policy = "DELETE"` on all three, `deletion_protection = false`, `settings.deletion_protection_enabled = false`; apply | `terraform destroy` (the instance's backups go with it unless `retain_backups_on_delete`) | Cloud SQL must be gone before the peering can be removed |
+| 6 | `analytics` | Optionally a final `bq extract` of `answer_events` to Cloud Storage. Table: `deletion_protection = false`, remove `prevent_destroy`. Dataset: `deletion_policy = "DELETE"`, remove `prevent_destroy`; `delete_contents_on_destroy` may stay `false` because Terraform deletes the table and views first. The 8 views (clean, 4 label, 3 reporting; 6E) have no locks. Delete the Data Studio report by hand; apply | `terraform destroy` | Its IAM grants name foundation's `exit-ticket-api`, and it reads foundation's state; destroying foundation first would leave grants for a deleted account and a remote-state read that fails |
+| 7 | `foundation` | `deletion_policy = "REMOVE_PEERING"` on the PSA connection, `"DELETE"` on the network, SAs and repository, `deletion_protection = false` on the secrets; apply | `terraform destroy` (APIs stay on: `disable_on_destroy = false`) | Google can take days to release the producer subnet; `REMOVE_PEERING` deletes the peering directly once Cloud SQL is gone |
+| 8 | `bootstrap` | Migrate its state back to local (remove `backend.tf`, `init -migrate-state`); `deletion_policy = "DELETE"`, `force_destroy = true`, remove `prevent_destroy`; apply | `terraform destroy` | It holds every other layer's state, so it goes last |
 
 Afterwards: the [Phase 4 §7](phase-4-cloud-sql.md#7-teardown) verify list should be empty apart from the `default`
 network, then `gcloud projects delete` if the whole project goes.
